@@ -453,6 +453,8 @@ const ICONS = {
   building: `<svg ${SVG_ATTR}><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1M14 8h1M9 12h1M14 12h1M9 16h1M14 16h1"/></svg>`,
   gauge: `<svg ${SVG_ATTR}><path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 12 15 8"/></svg>`,
   layout: `<svg ${SVG_ATTR}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>`,
+  target: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>`,
+  shield: `<svg ${SVG_ATTR}><path d="M12 3 4.5 5.8V11c0 5 3.2 8.4 7.5 10 4.3-1.6 7.5-5 7.5-10V5.8L12 3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>`,
   dot: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="3"/></svg>`,
 };
 function ic(name, cls){ return (ICONS[name]||ICONS.dot); }
@@ -501,6 +503,19 @@ const DB = {
   presupuestos: [
     { id:'p1', periodo:'2026-07', areaId:'a1', presupuestoAsignado:15000, presupuestoUtilizado:5230 },
     { id:'p2', periodo:'2026-07', areaId:'a2', presupuestoAsignado:9000, presupuestoUtilizado:2100 },
+  ],
+  estrategias: [
+    { id:'est1', nombre:'RCM — Mezclador Principal', tipo:'RCM', areaId:'a1', equipoId:'e1', objetivo:'Reducir fallas críticas del mezclador mediante análisis de modos de falla y sus efectos.', kpiObjetivo:'Disponibilidad > 97%', frecuencia:'TRIMESTRAL', responsableId:'u2', fechaInicio:'2026-06-01', fechaRevision:'2026-09-01', estado:'EN_EJECUCION' },
+    { id:'est2', nombre:'TPM — Línea Producción Barra', tipo:'TPM', areaId:'a2', equipoId:'e3', objetivo:'Involucrar a operadores en el mantenimiento autónomo de primer nivel de la extrusora.', kpiObjetivo:'Reducir paros no planificados en 20%', frecuencia:'MENSUAL', responsableId:'u1', fechaInicio:'2026-06-01', fechaRevision:'2026-08-01', estado:'EN_EJECUCION' },
+    { id:'est3', nombre:'Preventivo basado en tiempo — Bombas dosificadoras', tipo:'PREVENTIVO_TIEMPO', areaId:'a1', equipoId:'e2', objetivo:'Estandarizar frecuencia de cambio de sellos y rodamientos según horas de operación.', kpiObjetivo:'Cumplimiento > 90%', frecuencia:'MENSUAL', responsableId:'u3', fechaInicio:'2026-06-01', fechaRevision:'2026-07-15', estado:'COMPLETADA' },
+    { id:'est4', nombre:'Predictivo — Monitoreo de vibraciones', tipo:'PREDICTIVO', areaId:'a1', equipoId:'e1', objetivo:'Detectar desgaste temprano de rodamientos mediante análisis de vibraciones periódico.', kpiObjetivo:'TMF > 15 hrs', frecuencia:'QUINCENAL', responsableId:'u2', fechaInicio:'2026-08-01', fechaRevision:'2026-10-01', estado:'PLANIFICADA' },
+  ],
+  auditorias: [
+    { id:'aud1', clausula:'7.1.3 Infraestructura', requisito:'La organización debe determinar, proporcionar y mantener la infraestructura necesaria para la operación de sus procesos.', areaId:'a1', auditorId:'u1', fechaAuditoria:'2026-07-05', cumplimiento:'CONFORME', evidencia:'Registro de mantenimiento de equipos e instalaciones actualizado en el sistema CMMS.', accionCorrectiva:'', estado:'CERRADA' },
+    { id:'aud2', clausula:'7.1.5 Recursos de seguimiento y medición', requisito:'Los equipos de medición deben ser calibrados y verificados a intervalos especificados.', areaId:'a1', auditorId:'u2', fechaAuditoria:'2026-07-05', cumplimiento:'OBSERVACION', evidencia:'No se encontró registro de calibración vigente para 2 instrumentos de medición.', accionCorrectiva:'Programar calibración pendiente y definir responsable de control del historial.', estado:'EN_PROCESO' },
+    { id:'aud3', clausula:'8.5.1 Control de la producción y provisión del servicio', requisito:'El mantenimiento debe realizarse bajo condiciones controladas, incluyendo disponibilidad de OT documentadas.', areaId:'a2', auditorId:'u1', fechaAuditoria:'2026-07-06', cumplimiento:'CONFORME', evidencia:'100% de las OT del periodo cuentan con registro completo (responsable, horario, descripción).', accionCorrectiva:'', estado:'CERRADA' },
+    { id:'aud4', clausula:'9.1 Seguimiento, medición, análisis y evaluación', requisito:'Debe evaluarse el desempeño del mantenimiento mediante indicadores definidos (KPIs).', areaId:'a1', auditorId:'u2', fechaAuditoria:'2026-07-06', cumplimiento:'CONFORME', evidencia:'Dashboard con Disponibilidad, MTTR, TMF y Cumplimiento actualizado semanalmente.', accionCorrectiva:'', estado:'CERRADA' },
+    { id:'aud5', clausula:'10.2 No conformidad y acción correctiva', requisito:'Ante una falla recurrente, deben tomarse acciones para eliminar la causa raíz.', areaId:'a1', auditorId:'u1', fechaAuditoria:'2026-07-07', cumplimiento:'NO_CONFORME', evidencia:'3 fallas correctivas del mismo tipo (fuga en sello) en el mes sin análisis de causa raíz documentado.', accionCorrectiva:'Abrir estrategia RCM específica para el modo de falla y capacitar al equipo técnico.', estado:'ABIERTA' },
   ],
 };
 let uidCounter = 1000;
@@ -622,6 +637,21 @@ const LABELS = {
   estadoIncidencia: { ABIERTA:'Abierta', EN_REVISION:'En revisión', RESUELTA:'Resuelta', CERRADA:'Cerrada' },
   estadoOC: { BORRADOR:'Borrador', ENVIADA:'Enviada', APROBADA:'Aprobada', RECIBIDA:'Recibida', CANCELADA:'Cancelada' },
   rol: { ADMINISTRADOR:'Administrador', SUPERVISOR:'Supervisor', TECNICO:'Técnico' },
+  tipoEstrategia: { RCM:'RCM (Centrado en Confiabilidad)', TPM:'TPM (Mantenimiento Productivo Total)', PREVENTIVO_TIEMPO:'Preventivo basado en tiempo', PREVENTIVO_CONDICION:'Preventivo basado en condición', PREDICTIVO:'Predictivo' },
+  frecuencia: { DIARIA:'Diaria', SEMANAL:'Semanal', QUINCENAL:'Quincenal', MENSUAL:'Mensual', TRIMESTRAL:'Trimestral', SEMESTRAL:'Semestral', ANUAL:'Anual' },
+  estadoEstrategia: { PLANIFICADA:'Planificada', EN_EJECUCION:'En ejecución', EN_REVISION:'En revisión', COMPLETADA:'Completada' },
+  clausulaISO: {
+    '4.1 Contexto de la organización':'4.1 Contexto de la organización',
+    '6.1 Acciones para abordar riesgos y oportunidades':'6.1 Acciones para abordar riesgos y oportunidades',
+    '7.1.3 Infraestructura':'7.1.3 Infraestructura',
+    '7.1.5 Recursos de seguimiento y medición':'7.1.5 Recursos de seguimiento y medición',
+    '7.2 Competencia':'7.2 Competencia',
+    '8.5.1 Control de la producción y provisión del servicio':'8.5.1 Control de la producción y provisión del servicio',
+    '9.1 Seguimiento, medición, análisis y evaluación':'9.1 Seguimiento, medición, análisis y evaluación',
+    '10.2 No conformidad y acción correctiva':'10.2 No conformidad y acción correctiva',
+  },
+  cumplimientoISO: { CONFORME:'Conforme', OBSERVACION:'Observación', NO_CONFORME:'No conforme' },
+  estadoAuditoria: { ABIERTA:'Abierta', EN_PROCESO:'En proceso', CERRADA:'Cerrada' },
 };
 function badgeClassFor(kind, value){
   const map = {
@@ -631,6 +661,9 @@ function badgeClassFor(kind, value){
     criticidad: { BAJA:'badge-neutral', MEDIA:'badge-info', ALTA:'badge-danger' },
     estadoIncidencia: { ABIERTA:'badge-danger', EN_REVISION:'badge-warn', RESUELTA:'badge-ok', CERRADA:'badge-neutral' },
     estadoOC: { BORRADOR:'badge-neutral', ENVIADA:'badge-info', APROBADA:'badge-warn', RECIBIDA:'badge-ok', CANCELADA:'badge-danger' },
+    estadoEstrategia: { PLANIFICADA:'badge-neutral', EN_EJECUCION:'badge-info', EN_REVISION:'badge-warn', COMPLETADA:'badge-ok' },
+    cumplimientoISO: { CONFORME:'badge-ok', OBSERVACION:'badge-warn', NO_CONFORME:'badge-danger' },
+    estadoAuditoria: { ABIERTA:'badge-danger', EN_PROCESO:'badge-warn', CERRADA:'badge-ok' },
   };
   return (map[kind] && map[kind][value]) || 'badge-neutral';
 }
@@ -675,6 +708,10 @@ const NAV = [
     { id:'ordenesCompra', label:'Órdenes de Compra', icon:'cart' },
     { id:'costos', label:'Costos', icon:'dollar' },
     { id:'presupuesto', label:'Presupuesto', icon:'pie' },
+  ]},
+  { group:'Gestión Estratégica', items:[
+    { id:'estrategias', label:'Planificador de Estrategias', icon:'target' },
+    { id:'auditoria', label:'Auditoría ISO 9001', icon:'shield' },
   ]},
   { group:'Sistema', items:[
     { id:'reportes', label:'Reportes', icon:'file' },
@@ -1202,6 +1239,74 @@ MODULES.usuarios = {
   newDefaults(){ return { activo:true, rol:'TECNICO' }; }, modalWidth:'520px',
 };
 
+/* ---------- Planificador de Estrategias de Mantenimiento ---------- */
+MODULES.estrategias = {
+  collection:'estrategias', idPrefix:'est', title:'Planificador de Estrategias de Mantenimiento', singular:'Estrategia de Mantenimiento', icon:'target', newLabel:'Nueva estrategia',
+  searchable:['nombre','objetivo','kpiObjetivo'],
+  filters:[
+    { key:'tipo', label:'Tipo', options:()=>enumOpts(LABELS.tipoEstrategia) },
+    { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoEstrategia) },
+    { key:'areaId', label:'Área', options:()=>opt(DB.areas,'id',a=>a.nombre) },
+  ],
+  columns:[
+    { key:'nombre', label:'Estrategia', render:r=>`<span style="font-weight:600;">${esc(r.nombre)}</span>` },
+    { key:'tipo', label:'Tipo', render:r=>`<span class="badge badge-info">${esc(LABELS.tipoEstrategia[r.tipo]||r.tipo)}</span>` },
+    { key:'areaId', label:'Área / Equipo', render:r=>esc(areaName(r.areaId)) + (r.equipoId? ' · '+esc(equipoName(r.equipoId)) : '') },
+    { key:'kpiObjetivo', label:'KPI objetivo', render:r=>`<span class="mono">${esc(r.kpiObjetivo||'—')}</span>` },
+    { key:'frecuencia', label:'Frecuencia', render:r=>esc(LABELS.frecuencia[r.frecuencia]||r.frecuencia) },
+    { key:'responsableId', label:'Responsable', render:r=>esc(usuarioName(r.responsableId)) },
+    { key:'fechaRevision', label:'Próx. revisión', render:r=>fmtDate(r.fechaRevision) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoEstrategia', r.estado) },
+  ],
+  formFields:[
+    { key:'nombre', label:'Nombre de la estrategia', required:true, full:true, placeholder:'Ej. RCM — Mezclador Principal' },
+    { key:'tipo', label:'Tipo de estrategia', type:'select', required:true, options:()=>enumOpts(LABELS.tipoEstrategia) },
+    { key:'frecuencia', label:'Frecuencia de revisión', type:'select', required:true, options:()=>enumOpts(LABELS.frecuencia) },
+    { key:'areaId', label:'Área aplicable', type:'select', required:true, options:()=>opt(DB.areas,'id',a=>a.nombre) },
+    { key:'equipoId', label:'Equipo aplicable', type:'select', options:()=>opt(DB.equipos,'id',e=>`${e.codigo} · ${e.nombre}`) },
+    { key:'responsableId', label:'Responsable', type:'select', required:true, options:()=>opt(DB.usuarios,'id',u=>u.nombre) },
+    { key:'kpiObjetivo', label:'KPI objetivo', placeholder:'Ej. Disponibilidad > 97%' },
+    { key:'fechaInicio', label:'Fecha de inicio', type:'date' },
+    { key:'fechaRevision', label:'Fecha de próxima revisión', type:'date' },
+    { key:'estado', label:'Estado', type:'select', required:true, options:()=>enumOpts(LABELS.estadoEstrategia) },
+    { key:'objetivo', label:'Objetivo de la estrategia', type:'textarea', required:true, full:true, placeholder:'Describe qué busca lograr esta estrategia y cómo se ejecutará...' },
+  ],
+  newDefaults(){ return { estado:'PLANIFICADA', frecuencia:'MENSUAL', fechaInicio:new Date().toISOString().slice(0,10) }; },
+  modalWidth:'700px',
+};
+
+/* ---------- Modelo de Auditoría ISO 9001 ---------- */
+MODULES.auditorias = {
+  collection:'auditorias', idPrefix:'aud', title:'Auditoría ISO 9001', singular:'Hallazgo de Auditoría', icon:'shield', newLabel:'Nuevo hallazgo',
+  searchable:['clausula','requisito','evidencia'],
+  filters:[
+    { key:'clausula', label:'Cláusula', options:()=>Object.keys(LABELS.clausulaISO).map(c=>({value:c,label:c})) },
+    { key:'cumplimiento', label:'Cumplimiento', options:()=>enumOpts(LABELS.cumplimientoISO) },
+    { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoAuditoria) },
+  ],
+  columns:[
+    { key:'clausula', label:'Cláusula ISO 9001', render:r=>`<span style="font-weight:600;">${esc(r.clausula)}</span>` },
+    { key:'areaId', label:'Área', render:r=>esc(areaName(r.areaId)) },
+    { key:'cumplimiento', label:'Cumplimiento', render:r=>badge('cumplimientoISO', r.cumplimiento) },
+    { key:'auditorId', label:'Auditor', render:r=>esc(usuarioName(r.auditorId)) },
+    { key:'fechaAuditoria', label:'Fecha', render:r=>fmtDate(r.fechaAuditoria) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoAuditoria', r.estado) },
+  ],
+  formFields:[
+    { key:'clausula', label:'Cláusula ISO 9001:2015', type:'select', required:true, options:()=>Object.keys(LABELS.clausulaISO).map(c=>({value:c,label:c})) },
+    { key:'requisito', label:'Requisito auditado', type:'textarea', required:true, full:true, placeholder:'Describe el requisito de la norma que se está evaluando...' },
+    { key:'areaId', label:'Área auditada', type:'select', required:true, options:()=>opt(DB.areas,'id',a=>a.nombre) },
+    { key:'auditorId', label:'Auditor responsable', type:'select', required:true, options:()=>opt(DB.usuarios,'id',u=>u.nombre) },
+    { key:'fechaAuditoria', label:'Fecha de auditoría', type:'date', required:true },
+    { key:'cumplimiento', label:'Resultado', type:'select', required:true, options:()=>enumOpts(LABELS.cumplimientoISO) },
+    { key:'estado', label:'Estado del hallazgo', type:'select', required:true, options:()=>enumOpts(LABELS.estadoAuditoria) },
+    { key:'evidencia', label:'Evidencia', type:'textarea', full:true, placeholder:'Registros, documentos u observaciones recopiladas...' },
+    { key:'accionCorrectiva', label:'Acción correctiva (si aplica)', type:'textarea', full:true },
+  ],
+  newDefaults(){ return { fechaAuditoria:new Date().toISOString().slice(0,10), cumplimiento:'CONFORME', estado:'ABIERTA' }; },
+  modalWidth:'700px',
+};
+
 /* Sub-vistas de Órdenes de Trabajo filtradas por tipo de mantenimiento */
 function buildMaintenanceView(tipo, title, icon){
   return Object.assign({}, MODULES.ordenes, {
@@ -1312,6 +1417,70 @@ function renderConfiguracion(){
     <div class="section-head"><div class="section-title">${ICONS.settings}Configuración del Sistema</div></div>
     <div class="tabs">${tabs.map(t=>`<div class="tab-btn ${STATE.configTab===t.id?'active':''}" onclick="setConfigTab('${t.id}')">${esc(t.label)}</div>`).join('')}</div>
     ${body}
+  `;
+}
+
+/* ---------- Página: Planificador de Estrategias de Mantenimiento ---------- */
+function renderEstrategias(){
+  const rows = DB.estrategias;
+  const total = rows.length || 1;
+  const activas = rows.filter(r=>r.estado==='EN_EJECUCION').length;
+  const completadas = rows.filter(r=>r.estado==='COMPLETADA').length;
+  const porTipo = Object.keys(LABELS.tipoEstrategia).map(t=>({ tipo:t, label:LABELS.tipoEstrategia[t], count: rows.filter(r=>r.tipo===t).length }));
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.target}Planificador de Estrategias de Mantenimiento</div></div>
+    <p style="font-size:13px;color:var(--text-dim);max-width:720px;margin-bottom:16px;">
+      Define y da seguimiento a las estrategias de mantenimiento de la planta (RCM, TPM, preventivo por tiempo o condición, predictivo),
+      con su objetivo, KPI meta, frecuencia de revisión y responsable.
+    </p>
+    <div class="stat-strip">
+      <div class="stat-chip">${ICONS.target}Total: <b class="mono">${rows.length}</b></div>
+      <div class="stat-chip">${ICONS.activity}En ejecución: <b class="mono" style="color:var(--info);">${activas}</b></div>
+      <div class="stat-chip">${ICONS.checkCircle}Completadas: <b class="mono" style="color:var(--ok);">${completadas}</b></div>
+    </div>
+    <div class="grid grid-charts-2" style="margin-bottom:18px;">
+      <div class="card chart-card"><div class="chart-head"><h4>Estrategias por tipo</h4></div><div class="chart-box sm"><canvas id="chartEstrategiasTipo"></canvas></div></div>
+      <div class="card card-pad">
+        <h4 style="font-size:13px;margin-bottom:10px;">Distribución por tipo</h4>
+        ${porTipo.map(p=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px;">
+          <span style="color:var(--text-dim);">${esc(p.label)}</span><span class="mono" style="font-weight:700;">${p.count}</span>
+        </div>`).join('')}
+      </div>
+    </div>
+    ${renderTablePage('estrategias', MODULES.estrategias)}
+  `;
+}
+
+/* ---------- Página: Auditoría ISO 9001 ---------- */
+function renderAuditoria(){
+  const rows = DB.auditorias;
+  const total = rows.length || 1;
+  const conformes = rows.filter(r=>r.cumplimiento==='CONFORME').length;
+  const noConformes = rows.filter(r=>r.cumplimiento==='NO_CONFORME').length;
+  const observaciones = rows.filter(r=>r.cumplimiento==='OBSERVACION').length;
+  const pctConformidad = Math.round((conformes/total)*100);
+  const abiertas = rows.filter(r=>r.estado!=='CERRADA').length;
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.shield}Modelo de Auditoría ISO 9001</div></div>
+    <p style="font-size:13px;color:var(--text-dim);max-width:760px;margin-bottom:16px;">
+      Checklist de auditoría interna del proceso de mantenimiento contra los requisitos de la norma <b>ISO 9001:2015</b>
+      (Sistemas de Gestión de la Calidad). Registra hallazgos por cláusula, evidencia y acciones correctivas.
+    </p>
+    <div class="grid grid-kpi" style="margin-bottom:18px;">
+      <div class="card kpi-card"><div class="kpi-label">% de conformidad</div><div class="kpi-value">${pctConformidad}<span class="kpi-unit">%</span></div></div>
+      <div class="card kpi-card"><div class="kpi-label">Conformes</div><div class="kpi-value" style="color:var(--ok);">${conformes}</div></div>
+      <div class="card kpi-card"><div class="kpi-label">Observaciones</div><div class="kpi-value" style="color:var(--warn);">${observaciones}</div></div>
+      <div class="card kpi-card"><div class="kpi-label">No conformes</div><div class="kpi-value" style="color:var(--danger);">${noConformes}</div></div>
+      <div class="card kpi-card"><div class="kpi-label">Hallazgos abiertos</div><div class="kpi-value">${abiertas}</div></div>
+    </div>
+    <div class="grid grid-charts-2" style="margin-bottom:18px;">
+      <div class="card chart-card"><div class="chart-head"><h4>Resultado de auditoría</h4><span>Por nivel de cumplimiento</span></div><div class="chart-box sm"><canvas id="chartAuditoria"></canvas></div></div>
+      <div class="card card-pad">
+        <h4 style="font-size:13px;margin-bottom:10px;">Referencia rápida — Cláusulas ISO 9001:2015 evaluadas</h4>
+        ${Object.keys(LABELS.clausulaISO).map(c=>`<div style="font-size:12px;color:var(--text-dim);padding:5px 0;border-bottom:1px solid var(--border-soft);">${esc(c)}</div>`).join('')}
+      </div>
+    </div>
+    ${renderTablePage('auditorias', MODULES.auditorias)}
   `;
 }
 
@@ -1622,10 +1791,30 @@ function paintDashboardCharts(){
   __charts.incid = safeChart('chartIncid', ()=> new Chart(document.getElementById('chartIncid'), { type:'pie', data:{ labels:['Baja','Media','Alta'], datasets:[{ data:critCounts, backgroundColor:['#8891a0','#f2a339','#d8443a'] }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}} } }));
 }
 
+function paintEstrategiasChart(){
+  if(typeof Chart==='undefined'){ chartFallback('chartEstrategiasTipo','No se pudo cargar Chart.js desde el CDN.'); return; }
+  if(__charts.estrategiasTipo){ try{ __charts.estrategiasTipo.destroy(); }catch(e){} }
+  const porTipo = Object.keys(LABELS.tipoEstrategia).map(t=>({ label:LABELS.tipoEstrategia[t], count: DB.estrategias.filter(r=>r.tipo===t).length }));
+  __charts.estrategiasTipo = safeChart('chartEstrategiasTipo', ()=> new Chart(document.getElementById('chartEstrategiasTipo'), {
+    type:'bar', data:{ labels:porTipo.map(p=>p.label), datasets:[{ data:porTipo.map(p=>p.count), backgroundColor:'#0e7c8f' }] },
+    options:{ responsive:true, maintainAspectRatio:false, indexAxis:'y', plugins:{legend:{display:false}} } }));
+}
+
+function paintAuditoriaChart(){
+  if(typeof Chart==='undefined'){ chartFallback('chartAuditoria','No se pudo cargar Chart.js desde el CDN.'); return; }
+  if(__charts.auditoria){ try{ __charts.auditoria.destroy(); }catch(e){} }
+  const counts = ['CONFORME','OBSERVACION','NO_CONFORME'].map(c=> DB.auditorias.filter(a=>a.cumplimiento===c).length);
+  __charts.auditoria = safeChart('chartAuditoria', ()=> new Chart(document.getElementById('chartAuditoria'), {
+    type:'doughnut', data:{ labels:['Conforme','Observación','No conforme'], datasets:[{ data:counts, backgroundColor:['#1a9c6b','#f2a339','#d8443a'] }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}} } }));
+}
+
 /* ---------- Router principal ---------- */
 function renderPageContent(){
   switch(STATE.route){
     case 'dashboard': return renderDashboard();
+    case 'estrategias': return renderEstrategias();
+    case 'auditoria': return renderAuditoria();
     case 'costos': return renderCostos();
     case 'presupuesto': return renderPresupuesto();
     case 'reportes': return renderReportes();
@@ -1652,6 +1841,8 @@ function renderApp(){
     </div>
   `;
   if(STATE.route==='dashboard'){ setTimeout(paintDashboardCharts, 0); }
+  else if(STATE.route==='estrategias'){ setTimeout(paintEstrategiasChart, 0); }
+  else if(STATE.route==='auditoria'){ setTimeout(paintAuditoriaChart, 0); }
 }
 
 /* ---------- Inicialización ---------- */
