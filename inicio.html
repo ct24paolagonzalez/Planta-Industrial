@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NEXUS CMMS · Gestión de Mantenimiento Industrial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
+<style>
+/* ================================================================
+   NEXUS CMMS — DESIGN TOKENS
+   Paleta: base carbón/pizarra + acento "señal" ámbar-cian (panel de control industrial)
+   Tipografía: Inter (UI) + JetBrains Mono (códigos, datos, cifras)
+   Firma visual: "indicadores LED" — puntos de estado que laten como
+   luces piloto de un tablero de planta, y numeración de OT en mono.
+================================================================= */
+:root{
+  --bg:            #eef1f5;
+  --bg-elevated:   #ffffff;
+  --bg-inset:      #f5f7fa;
+  --sidebar-bg:    #10151f;
+  --sidebar-bg-2:  #161d2b;
+  --border:        #dde2e9;
+  --border-soft:   #e7eaef;
+  --text:          #12161f;
+  --text-dim:      #5b6472;
+  --text-faint:    #8891a0;
+  --sidebar-text:  #aab2c2;
+  --sidebar-text-active: #ffffff;
+  --accent:        #0e7c8f;      /* cian industrial */
+  --accent-2:      #f2a339;      /* ámbar señal */
+  --accent-soft:   #e3f2f4;
+  --ok:            #1a9c6b;
+  --ok-soft:       #e2f6ee;
+  --warn:          #d98c0f;
+  --warn-soft:     #fdf1dd;
+  --danger:        #d8443a;
+  --danger-soft:   #fbe6e4;
+  --info:          #2f6fd6;
+  --info-soft:     #e7eefc;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(16,21,31,0.06);
+  --shadow: 0 4px 16px rgba(16,21,31,0.08);
+  --shadow-lg: 0 12px 32px rgba(16,21,31,0.14);
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 76px;
+  --topbar-h: 64px;
+}
+
+html.dark{
+  --bg:            #0b0e14;
+  --bg-elevated:   #131824;
+  --bg-inset:      #0f1420;
+  --sidebar-bg:    #090c12;
+  --sidebar-bg-2:  #0d1119;
+  --border:        #232b3a;
+  --border-soft:   #1a2130;
+  --text:          #e7ebf3;
+  --text-dim:      #9aa4b8;
+  --text-faint:    #626d82;
+  --sidebar-text:  #8b94a8;
+  --sidebar-text-active: #ffffff;
+  --accent:        #22b8d4;
+  --accent-2:      #f2a339;
+  --accent-soft:   #10333c;
+  --ok:            #33c58c;
+  --ok-soft:       #103326;
+  --warn:          #e2a53a;
+  --warn-soft:     #362a10;
+  --danger:        #e8685e;
+  --danger-soft:   #3a1917;
+  --info:          #5b8fee;
+  --info-soft:     #16233d;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow: 0 4px 16px rgba(0,0,0,0.35);
+  --shadow-lg: 0 16px 40px rgba(0,0,0,0.5);
+}
+
+*,*::before,*::after{ box-sizing: border-box; }
+html,body{ height:100%; }
+body{
+  margin:0;
+  font-family:'Inter',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:14px;
+  -webkit-font-smoothing:antialiased;
+  transition: background .25s ease, color .25s ease;
+}
+.mono{ font-family:'JetBrains Mono',monospace; }
+a{ color:inherit; text-decoration:none; }
+button{ font-family:inherit; cursor:pointer; }
+ul{ list-style:none; margin:0; padding:0; }
+h1,h2,h3,h4,p{ margin:0; }
+::-webkit-scrollbar{ width:8px; height:8px; }
+::-webkit-scrollbar-thumb{ background:var(--border); border-radius:8px; }
+::-webkit-scrollbar-track{ background:transparent; }
+
+/* ---------------- Layout shell ---------------- */
+.app{ display:flex; min-height:100vh; }
+
+.sidebar{
+  width:var(--sidebar-w);
+  flex-shrink:0;
+  background:linear-gradient(180deg,var(--sidebar-bg),var(--sidebar-bg-2));
+  color:var(--sidebar-text);
+  display:flex;
+  flex-direction:column;
+  position:fixed;
+  top:0; left:0; bottom:0;
+  z-index:40;
+  transition: width .2s ease, transform .2s ease;
+  border-right:1px solid rgba(255,255,255,0.04);
+}
+.app.collapsed .sidebar{ width:var(--sidebar-w-collapsed); }
+
+.sidebar-brand{
+  height:var(--topbar-h);
+  display:flex; align-items:center; gap:10px;
+  padding:0 20px;
+  flex-shrink:0;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+.brand-mark{
+  width:32px;height:32px;border-radius:8px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 1px rgba(255,255,255,0.08) inset;
+}
+.brand-mark svg{ width:18px;height:18px; }
+.brand-text{ display:flex; flex-direction:column; line-height:1.1; overflow:hidden; white-space:nowrap; }
+.brand-text b{ color:#fff; font-size:15px; letter-spacing:0.4px; }
+.brand-text span{ font-size:10px; color:var(--sidebar-text); letter-spacing:1.2px; text-transform:uppercase; }
+.app.collapsed .brand-text{ display:none; }
+
+.sidebar-scroll{ flex:1; overflow-y:auto; padding:14px 10px 20px; }
+.nav-section-label{
+  font-size:10px; text-transform:uppercase; letter-spacing:1.2px;
+  color:var(--text-faint); padding:14px 12px 6px; font-weight:700;
+  white-space:nowrap; overflow:hidden;
+}
+.app.collapsed .nav-section-label{ opacity:0; height:6px; padding:8px 0 0; }
+
+.nav-item{
+  display:flex; align-items:center; gap:12px;
+  padding:9px 12px; margin:2px 0;
+  border-radius:8px; font-size:13.5px; font-weight:500;
+  color:var(--sidebar-text);
+  white-space:nowrap; overflow:hidden;
+  position:relative;
+  transition:background .15s ease, color .15s ease;
+}
+.nav-item svg{ width:18px; height:18px; flex-shrink:0; opacity:0.85; }
+.nav-item:hover{ background:rgba(255,255,255,0.06); color:#fff; }
+.nav-item.active{ background:rgba(34,184,212,0.14); color:var(--sidebar-text-active); }
+.nav-item.active::before{
+  content:''; position:absolute; left:0; top:6px; bottom:6px; width:3px;
+  background:var(--accent); border-radius:2px;
+}
+.nav-item.active svg{ opacity:1; color:var(--accent); }
+.nav-item .label{ overflow:hidden; text-overflow:ellipsis; }
+.app.collapsed .nav-item .label{ display:none; }
+.app.collapsed .nav-item{ justify-content:center; }
+
+.main{
+  flex:1;
+  margin-left:var(--sidebar-w);
+  min-width:0;
+  transition:margin-left .2s ease;
+  display:flex; flex-direction:column;
+}
+.app.collapsed .main{ margin-left:var(--sidebar-w-collapsed); }
+
+.topbar{
+  height:var(--topbar-h); flex-shrink:0;
+  background:var(--bg-elevated);
+  border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 22px; position:sticky; top:0; z-index:30;
+  gap:16px;
+}
+.topbar-left{ display:flex; align-items:center; gap:14px; min-width:0; }
+.icon-btn{
+  width:36px;height:36px; border-radius:8px; border:1px solid var(--border);
+  background:var(--bg-inset); color:var(--text-dim);
+  display:flex;align-items:center;justify-content:center; flex-shrink:0;
+  transition:.15s;
+}
+.icon-btn:hover{ border-color:var(--accent); color:var(--accent); }
+.icon-btn svg{ width:17px;height:17px; }
+.page-title{ font-size:17px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.page-crumb{ font-size:12px; color:var(--text-faint); }
+
+.topbar-right{ display:flex; align-items:center; gap:10px; }
+.search-global{
+  display:flex; align-items:center; gap:8px;
+  background:var(--bg-inset); border:1px solid var(--border);
+  border-radius:8px; padding:8px 12px; width:260px;
+}
+.search-global input{
+  border:none; background:transparent; outline:none; color:var(--text);
+  font-size:13px; width:100%;
+}
+.search-global svg{ width:15px;height:15px; color:var(--text-faint); flex-shrink:0; }
+
+.avatar{
+  width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  display:flex;align-items:center;justify-content:center;
+  color:#fff; font-weight:700; font-size:13px; flex-shrink:0;
+}
+.role-pill{
+  font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
+  padding:3px 8px; border-radius:20px; background:var(--accent-soft); color:var(--accent);
+}
+
+.content{ padding:24px; flex:1; }
+
+/* ---------------- Generic components ---------------- */
+.card{
+  background:var(--bg-elevated); border:1px solid var(--border);
+  border-radius:var(--radius); box-shadow:var(--shadow-sm);
+}
+.card-pad{ padding:18px 20px; }
+
+.grid{ display:grid; gap:16px; }
+.grid-kpi{ grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+.grid-charts-2{ grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); }
+.grid-charts-3{ grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+
+.kpi-card{ padding:18px 18px 16px; display:flex; flex-direction:column; gap:10px; position:relative; overflow:hidden; }
+.kpi-top{ display:flex; align-items:flex-start; justify-content:space-between; }
+.kpi-icon{ width:38px;height:38px;border-radius:9px; display:flex;align-items:center;justify-content:center; flex-shrink:0; }
+.kpi-icon svg{ width:19px;height:19px; }
+.kpi-label{ font-size:12px; color:var(--text-dim); font-weight:600; }
+.kpi-value{ font-size:26px; font-weight:800; font-family:'JetBrains Mono',monospace; letter-spacing:-0.5px; }
+.kpi-unit{ font-size:12px; color:var(--text-faint); font-weight:500; margin-left:4px; }
+.kpi-trend{ display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; }
+.kpi-trend svg{ width:13px;height:13px; }
+.trend-up{ color:var(--ok); } .trend-down{ color:var(--danger); } .trend-flat{ color:var(--text-faint); }
+.led{ width:8px;height:8px;border-radius:50%; flex-shrink:0; box-shadow:0 0 0 3px transparent; animation:pulse 2.2s infinite; }
+@keyframes pulse{
+  0%{ box-shadow:0 0 0 0 currentColor22; }
+  70%{ box-shadow:0 0 0 6px transparent; }
+  100%{ box-shadow:0 0 0 0 transparent; }
+}
+.led-ok{ background:var(--ok); color:var(--ok); }
+.led-warn{ background:var(--warn); color:var(--warn); }
+.led-danger{ background:var(--danger); color:var(--danger); }
+
+.section-head{ display:flex; align-items:center; justify-content:space-between; margin:28px 0 14px; flex-wrap:wrap; gap:10px; }
+.section-head:first-child{ margin-top:0; }
+.section-title{ font-size:14.5px; font-weight:700; display:flex; align-items:center; gap:8px; }
+.section-title svg{ width:16px;height:16px; color:var(--accent); }
+
+.chart-card{ padding:18px 20px 10px; }
+.chart-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.chart-head h4{ font-size:13px; font-weight:700; }
+.chart-head span{ font-size:11px; color:var(--text-faint); }
+.chart-box{ height:230px; }
+.chart-box.sm{ height:190px; }
+
+/* Buttons */
+.btn{
+  display:inline-flex; align-items:center; gap:7px; justify-content:center;
+  padding:9px 16px; border-radius:8px; font-size:13px; font-weight:600;
+  border:1px solid var(--border); background:var(--bg-elevated); color:var(--text);
+  transition:.15s;
+}
+.btn svg{ width:15px;height:15px; }
+.btn:hover{ border-color:var(--accent); color:var(--accent); }
+.btn-primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+.btn-primary:hover{ filter:brightness(1.08); color:#fff; }
+.btn-danger-ghost{ color:var(--danger); border-color:var(--danger-soft); }
+.btn-danger-ghost:hover{ background:var(--danger-soft); border-color:var(--danger); }
+.btn-sm{ padding:6px 10px; font-size:12px; }
+.btn-icon{ padding:8px; }
+
+/* Toolbar / filters */
+.toolbar{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  background:var(--bg-elevated); border:1px solid var(--border); border-radius:var(--radius);
+  padding:12px 14px; margin-bottom:14px;
+}
+.tb-search{ display:flex;align-items:center;gap:8px; background:var(--bg-inset); border:1px solid var(--border);
+  border-radius:8px; padding:8px 12px; min-width:220px; flex:1; max-width:320px; }
+.tb-search input{ border:none;background:transparent;outline:none;color:var(--text);font-size:13px;width:100%; }
+.tb-search svg{ width:15px;height:15px;color:var(--text-faint); flex-shrink:0; }
+.select-field, .input-field{
+  padding:8px 10px; border-radius:8px; border:1px solid var(--border);
+  background:var(--bg-inset); color:var(--text); font-size:13px; outline:none;
+}
+.select-field:focus,.input-field:focus,.tb-search:focus-within{ border-color:var(--accent); }
+.spacer{ flex:1; }
+
+/* Table */
+.table-wrap{ background:var(--bg-elevated); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+table{ width:100%; border-collapse:collapse; font-size:13px; }
+thead th{
+  text-align:left; padding:11px 14px; font-size:11px; text-transform:uppercase; letter-spacing:.5px;
+  color:var(--text-faint); background:var(--bg-inset); border-bottom:1px solid var(--border);
+  white-space:nowrap; cursor:pointer; user-select:none; font-weight:700;
+}
+thead th:hover{ color:var(--accent); }
+thead th .sort-arrow{ opacity:.4; margin-left:4px; font-size:10px; }
+tbody td{ padding:11px 14px; border-bottom:1px solid var(--border-soft); white-space:nowrap; color:var(--text); }
+tbody tr:last-child td{ border-bottom:none; }
+tbody tr:hover{ background:var(--bg-inset); }
+.td-actions{ display:flex; gap:6px; }
+.row-check{ width:34px; }
+
+.badge{ display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+.badge svg{ width:11px;height:11px; }
+.badge-ok{ background:var(--ok-soft); color:var(--ok); }
+.badge-warn{ background:var(--warn-soft); color:var(--warn); }
+.badge-danger{ background:var(--danger-soft); color:var(--danger); }
+.badge-info{ background:var(--info-soft); color:var(--info); }
+.badge-neutral{ background:var(--bg-inset); color:var(--text-dim); border:1px solid var(--border); }
+
+.table-footer{ display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-top:1px solid var(--border); flex-wrap:wrap; gap:10px; }
+.pagination{ display:flex; align-items:center; gap:6px; }
+.page-btn{ width:30px;height:30px; border-radius:6px; border:1px solid var(--border); background:var(--bg-elevated); display:flex;align-items:center;justify-content:center; font-size:12px; color:var(--text-dim); }
+.page-btn.active{ background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+.page-btn:disabled{ opacity:.4; cursor:not-allowed; }
+.results-count{ font-size:12px; color:var(--text-faint); }
+
+.empty-state{ text-align:center; padding:50px 20px; color:var(--text-faint); }
+.empty-state svg{ width:40px;height:40px; margin-bottom:10px; opacity:.5; }
+.empty-state h4{ color:var(--text-dim); font-size:14px; margin-bottom:4px; }
+.empty-state p{ font-size:12.5px; }
+
+/* Modal */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(8,10,16,0.55); backdrop-filter:blur(2px);
+  display:flex; align-items:center; justify-content:center; z-index:100; padding:20px;
+  opacity:0; pointer-events:none; transition:opacity .15s ease;
+}
+.modal-overlay.open{ opacity:1; pointer-events:auto; }
+.modal{
+  background:var(--bg-elevated); border-radius:var(--radius-lg); width:100%; max-width:560px;
+  max-height:88vh; overflow-y:auto; box-shadow:var(--shadow-lg); border:1px solid var(--border);
+  transform:translateY(12px); transition:transform .15s ease;
+}
+.modal-overlay.open .modal{ transform:translateY(0); }
+.modal-head{ display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--border); }
+.modal-head h3{ font-size:15.5px; font-weight:700; }
+.modal-body{ padding:20px 22px; display:flex; flex-direction:column; gap:14px; }
+.modal-foot{ display:flex; justify-content:flex-end; gap:10px; padding:16px 22px; border-top:1px solid var(--border); }
+
+.form-row{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.form-group{ display:flex; flex-direction:column; gap:6px; }
+.form-group.full{ grid-column:1 / -1; }
+.form-group label{ font-size:12px; font-weight:600; color:var(--text-dim); }
+.form-group .req{ color:var(--danger); }
+.form-group input, .form-group select, .form-group textarea{
+  padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--bg-inset);
+  color:var(--text); font-size:13px; outline:none; font-family:inherit; width:100%;
+}
+.form-group textarea{ resize:vertical; min-height:70px; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus{ border-color:var(--accent); }
+.field-error{ font-size:11px; color:var(--danger); display:none; }
+.form-group.invalid input, .form-group.invalid select, .form-group.invalid textarea{ border-color:var(--danger); }
+.form-group.invalid .field-error{ display:block; }
+
+.tabs{ display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:16px; overflow-x:auto; }
+.tab-btn{ padding:10px 14px; font-size:13px; font-weight:600; color:var(--text-dim); border-bottom:2px solid transparent; white-space:nowrap; }
+.tab-btn.active{ color:var(--accent); border-color:var(--accent); }
+
+.toast-wrap{ position:fixed; bottom:20px; right:20px; z-index:200; display:flex; flex-direction:column; gap:8px; }
+.toast{
+  background:var(--bg-elevated); border:1px solid var(--border); border-left:3px solid var(--ok);
+  padding:12px 16px; border-radius:8px; box-shadow:var(--shadow-lg); font-size:13px; font-weight:500;
+  display:flex; align-items:center; gap:10px; min-width:240px; animation:slideIn .2s ease;
+}
+.toast.danger{ border-left-color:var(--danger); }
+.toast svg{ width:16px;height:16px; flex-shrink:0; }
+.toast.ok svg{ color:var(--ok); } .toast.danger svg{ color:var(--danger); }
+@keyframes slideIn{ from{ opacity:0; transform:translateX(16px);} to{opacity:1; transform:translateX(0);} }
+
+.placeholder-module{ display:flex; flex-direction:column; align-items:center; justify-content:center; padding:70px 20px; text-align:center; color:var(--text-faint); }
+.placeholder-module .pm-icon{ width:56px;height:56px; border-radius:14px; background:var(--accent-soft); display:flex; align-items:center; justify-content:center; margin-bottom:16px; }
+.placeholder-module .pm-icon svg{ width:26px;height:26px; color:var(--accent); }
+.placeholder-module h3{ color:var(--text); font-size:16px; margin-bottom:6px; }
+.placeholder-module p{ font-size:13px; max-width:420px; }
+
+.stat-strip{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.stat-chip{ display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:8px; background:var(--bg-elevated); border:1px solid var(--border); font-size:12.5px; }
+.stat-chip b{ font-family:'JetBrains Mono',monospace; }
+
+@media (max-width: 1024px){
+  .sidebar{ transform:translateX(-100%); }
+  .app.mobile-open .sidebar{ transform:translateX(0); }
+  .main{ margin-left:0 !important; }
+  .search-global{ display:none; }
+  .form-row{ grid-template-columns:1fr; }
+}
+@media (max-width: 640px){
+  .content{ padding:14px; }
+  .topbar{ padding:0 12px; }
+}
+</style>
+</head>
+<body>
+<div id="app" class="app"></div>
+<div id="toastWrap" class="toast-wrap"></div>
+<script>
+/* ================================================================
+   NEXUS CMMS — ICONOGRAFÍA
+   Set propio de íconos de línea (SVG, trazo simple), sin depender
+   de librerías externas de íconos.
+================================================================= */
+const SVG_ATTR = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS = {
+  grid: `<svg ${SVG_ATTR}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+  clipboard: `<svg ${SVG_ATTR}><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="8.5" y="2" width="7" height="4" rx="1"/><path d="M8.5 11h7M8.5 15h7M8.5 19h4"/></svg>`,
+  wrench: `<svg ${SVG_ATTR}><path d="M14.7 6.3a4 4 0 1 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2-2z"/></svg>`,
+  activity: `<svg ${SVG_ATTR}><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>`,
+  radio: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></svg>`,
+  thermo: `<svg ${SVG_ATTR}><path d="M12 14.5V5a2 2 0 1 0-4 0v9.5a4 4 0 1 0 4 0z"/><path d="M12 9h2"/></svg>`,
+  layers: `<svg ${SVG_ATTR}><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5"/></svg>`,
+  cpu: `<svg ${SVG_ATTR}><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>`,
+  box: `<svg ${SVG_ATTR}><path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>`,
+  alert: `<svg ${SVG_ATTR}><path d="M10.3 3.6 2.6 17a1.8 1.8 0 0 0 1.6 2.7h15.6a1.8 1.8 0 0 0 1.6-2.7L13.7 3.6a1.8 1.8 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 16.8h.01"/></svg>`,
+  cart: `<svg ${SVG_ATTR}><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.4l2.3 12.2a2 2 0 0 0 2 1.6h8a2 2 0 0 0 2-1.6L21 7.5H6"/></svg>`,
+  dollar: `<svg ${SVG_ATTR}><path d="M12 2v20M17 6.5c0-1.9-2.2-3-5-3s-5 1.2-5 3 2.2 2.6 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/></svg>`,
+  pie: `<svg ${SVG_ATTR}><path d="M21.2 15.3A10 10 0 1 1 12 2v10.3z"/></svg>`,
+  file: `<svg ${SVG_ATTR}><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>`,
+  settings: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="3"/><path d="M19.4 13a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3H10a1.7 1.7 0 0 0 1-1.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9V10a1.7 1.7 0 0 0 1.6 1h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z"/></svg>`,
+  search: `<svg ${SVG_ATTR}><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>`,
+  sun: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.4M12 19v2.5M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19 12h2.5M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>`,
+  moon: `<svg ${SVG_ATTR}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>`,
+  menu: `<svg ${SVG_ATTR}><path d="M3 6h18M3 12h18M3 18h18"/></svg>`,
+  x: `<svg ${SVG_ATTR}><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+  plus: `<svg ${SVG_ATTR}><path d="M12 5v14M5 12h14"/></svg>`,
+  edit: `<svg ${SVG_ATTR}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`,
+  trash: `<svg ${SVG_ATTR}><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>`,
+  chevL: `<svg ${SVG_ATTR}><path d="m15 6-6 6 6 6"/></svg>`,
+  chevR: `<svg ${SVG_ATTR}><path d="m9 6 6 6-6 6"/></svg>`,
+  chevD: `<svg ${SVG_ATTR}><path d="m6 9 6 6 6-6"/></svg>`,
+  filter: `<svg ${SVG_ATTR}><path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8z"/></svg>`,
+  download: `<svg ${SVG_ATTR}><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>`,
+  bell: `<svg ${SVG_ATTR}><path d="M6 8a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6z"/><path d="M9.5 18a2.5 2.5 0 0 0 5 0"/></svg>`,
+  logout: `<svg ${SVG_ATTR}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>`,
+  trendUp: `<svg ${SVG_ATTR}><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>`,
+  trendDown: `<svg ${SVG_ATTR}><path d="m3 7 6 6 4-4 8 8"/><path d="M21 11v6h-6"/></svg>`,
+  minus: `<svg ${SVG_ATTR}><path d="M5 12h14"/></svg>`,
+  checkCircle: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.4 2.4 4.6-5.4"/></svg>`,
+  users: `<svg ${SVG_ATTR}><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15 15.2a5 5 0 0 1 6 4.8"/></svg>`,
+  clock: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>`,
+  building: `<svg ${SVG_ATTR}><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1M14 8h1M9 12h1M14 12h1M9 16h1M14 16h1"/></svg>`,
+  gauge: `<svg ${SVG_ATTR}><path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 12 15 8"/></svg>`,
+  layout: `<svg ${SVG_ATTR}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>`,
+  target: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>`,
+  shield: `<svg ${SVG_ATTR}><path d="M12 3 4.5 5.8V11c0 5 3.2 8.4 7.5 10 4.3-1.6 7.5-5 7.5-10V5.8L12 3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>`,
+  dot: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="3"/></svg>`,
+};
+function ic(name, cls){ return (ICONS[name]||ICONS.dot); }
+</script>
+<script>
+/* ================================================================
+   NEXUS CMMS — MODELO DE DATOS (en memoria, sin backend todavía)
+   Solo unos pocos registros de ejemplo por módulo, según lo pedido.
+   Toda la información real la ingresará el usuario desde la UI.
+================================================================= */
+const DB = {
+  usuarios: [
+    { id:'u1', nombre:'Ana Gómez', email:'ana.gomez@planta.com', rol:'ADMINISTRADOR', activo:true },
+    { id:'u2', nombre:'Luis Rodríguez', email:'luis.rodriguez@planta.com', rol:'SUPERVISOR', activo:true },
+    { id:'u3', nombre:'Carlos Pérez', email:'carlos.perez@planta.com', rol:'TECNICO', activo:true },
+  ],
+  areas: [
+    { id:'a1', nombre:'Producción Detergente', descripcion:'Línea de llenado y mezcla de detergentes líquidos' },
+    { id:'a2', nombre:'Producción Barra', descripcion:'Línea de jabón en barra' },
+  ],
+  equipos: [
+    { id:'e1', codigo:'EQ-1001', nombre:'Mezclador Principal', marca:'Silverson', modelo:'FX-500', areaId:'a1', ubicacion:'Nave 1 - Bahía A', estado:'OPERATIVO', fechaInstalacion:'2021-03-14', criticidad:'ALTA', horasOperacion:12480 },
+    { id:'e2', codigo:'EQ-1002', nombre:'Bomba Dosificadora', marca:'Grundfos', modelo:'DME-60', areaId:'a1', ubicacion:'Nave 1 - Bahía B', estado:'EN_MANTENIMIENTO', fechaInstalacion:'2020-08-02', criticidad:'MEDIA', horasOperacion:20310 },
+    { id:'e3', codigo:'EQ-2001', nombre:'Extrusora de Barra', marca:'Mazzoni', modelo:'MX-200', areaId:'a2', ubicacion:'Nave 2 - Línea 1', estado:'OPERATIVO', fechaInstalacion:'2019-11-20', criticidad:'ALTA', horasOperacion:28960 },
+  ],
+  componentes: [
+    { id:'c1', equipoId:'e1', tipo:'Motor', nombre:'Motor trifásico 15HP' },
+    { id:'c2', equipoId:'e1', tipo:'Rodamiento', nombre:'Rodamiento eje principal' },
+    { id:'c3', equipoId:'e3', tipo:'Reductor', nombre:'Reductor de velocidad' },
+  ],
+  ordenes: [], // se generan en tiempo de carga — ver generarOrdenesJunioJulio()
+  repuestos: [
+    { id:'r1', codigo:'RP-100', nombre:'Rodamiento 6205-2RS', descripcion:'Rodamiento de bolas sellado', cantidad:12, stockMinimo:5, stockCritico:2, costoUnitario:18.5, proveedor:'Industrias SKF', ubicacion:'Almacén A - Estante 3' },
+    { id:'r2', codigo:'RP-101', nombre:'Sello mecánico 30mm', descripcion:'Sello mecánico doble', cantidad:2, stockMinimo:4, stockCritico:2, costoUnitario:42.0, proveedor:'SealTech', ubicacion:'Almacén A - Estante 5' },
+    { id:'r3', codigo:'RP-102', nombre:'Correa trapezoidal A-52', descripcion:'Correa de transmisión', cantidad:8, stockMinimo:6, stockCritico:3, costoUnitario:11.2, proveedor:'Gates', ubicacion:'Almacén B - Estante 1' },
+  ],
+  incidencias: [
+    { id:'i1', fecha:'2026-07-18', equipoId:'e2', tipoIncidencia:'Fuga', descripcion:'Fuga de producto en sello de bomba', criticidad:'MEDIA', responsableId:'u3', estado:'EN_REVISION', accionTomada:'Se programó cambio de sello' },
+    { id:'i2', fecha:'2026-07-19', equipoId:'e1', tipoIncidencia:'Ruido anormal', descripcion:'Ruido metálico intermitente en mezclador', criticidad:'ALTA', responsableId:'u2', estado:'ABIERTA', accionTomada:'' },
+  ],
+  ordenesCompra: [
+    { id:'oc1', numeroOC:'OC-0001', fecha:'2026-07-05', proveedor:'Industrias SKF', material:'Rodamiento 6205-2RS', cantidad:20, precio:18.5, estado:'RECIBIDA' },
+    { id:'oc2', numeroOC:'OC-0002', fecha:'2026-07-16', proveedor:'SealTech', material:'Sello mecánico 30mm', cantidad:10, precio:42.0, estado:'ENVIADA' },
+  ],
+  costos: [], // se generan en tiempo de carga, uno por cada OT correctiva (falla)
+  presupuestos: [
+    { id:'p1', periodo:'2026-07', areaId:'a1', presupuestoAsignado:15000, presupuestoUtilizado:5230 },
+    { id:'p2', periodo:'2026-07', areaId:'a2', presupuestoAsignado:9000, presupuestoUtilizado:2100 },
+  ],
+  estrategias: [
+    { id:'est1', nombre:'RCM — Mezclador Principal', tipo:'RCM', areaId:'a1', equipoId:'e1', objetivo:'Reducir fallas críticas del mezclador mediante análisis de modos de falla y sus efectos.', kpiObjetivo:'Disponibilidad > 97%', frecuencia:'TRIMESTRAL', responsableId:'u2', fechaInicio:'2026-06-01', fechaRevision:'2026-09-01', estado:'EN_EJECUCION' },
+    { id:'est2', nombre:'TPM — Línea Producción Barra', tipo:'TPM', areaId:'a2', equipoId:'e3', objetivo:'Involucrar a operadores en el mantenimiento autónomo de primer nivel de la extrusora.', kpiObjetivo:'Reducir paros no planificados en 20%', frecuencia:'MENSUAL', responsableId:'u1', fechaInicio:'2026-06-01', fechaRevision:'2026-08-01', estado:'EN_EJECUCION' },
+    { id:'est3', nombre:'Preventivo basado en tiempo — Bombas dosificadoras', tipo:'PREVENTIVO_TIEMPO', areaId:'a1', equipoId:'e2', objetivo:'Estandarizar frecuencia de cambio de sellos y rodamientos según horas de operación.', kpiObjetivo:'Cumplimiento > 90%', frecuencia:'MENSUAL', responsableId:'u3', fechaInicio:'2026-06-01', fechaRevision:'2026-07-15', estado:'COMPLETADA' },
+    { id:'est4', nombre:'Predictivo — Monitoreo de vibraciones', tipo:'PREDICTIVO', areaId:'a1', equipoId:'e1', objetivo:'Detectar desgaste temprano de rodamientos mediante análisis de vibraciones periódico.', kpiObjetivo:'TMF > 15 hrs', frecuencia:'QUINCENAL', responsableId:'u2', fechaInicio:'2026-08-01', fechaRevision:'2026-10-01', estado:'PLANIFICADA' },
+  ],
+  auditorias: [
+    { id:'aud1', clausula:'7.1.3 Infraestructura', requisito:'La organización debe determinar, proporcionar y mantener la infraestructura necesaria para la operación de sus procesos.', areaId:'a1', auditorId:'u1', fechaAuditoria:'2026-07-05', cumplimiento:'CONFORME', evidencia:'Registro de mantenimiento de equipos e instalaciones actualizado en el sistema CMMS.', accionCorrectiva:'', estado:'CERRADA' },
+    { id:'aud2', clausula:'7.1.5 Recursos de seguimiento y medición', requisito:'Los equipos de medición deben ser calibrados y verificados a intervalos especificados.', areaId:'a1', auditorId:'u2', fechaAuditoria:'2026-07-05', cumplimiento:'OBSERVACION', evidencia:'No se encontró registro de calibración vigente para 2 instrumentos de medición.', accionCorrectiva:'Programar calibración pendiente y definir responsable de control del historial.', estado:'EN_PROCESO' },
+    { id:'aud3', clausula:'8.5.1 Control de la producción y provisión del servicio', requisito:'El mantenimiento debe realizarse bajo condiciones controladas, incluyendo disponibilidad de OT documentadas.', areaId:'a2', auditorId:'u1', fechaAuditoria:'2026-07-06', cumplimiento:'CONFORME', evidencia:'100% de las OT del periodo cuentan con registro completo (responsable, horario, descripción).', accionCorrectiva:'', estado:'CERRADA' },
+    { id:'aud4', clausula:'9.1 Seguimiento, medición, análisis y evaluación', requisito:'Debe evaluarse el desempeño del mantenimiento mediante indicadores definidos (KPIs).', areaId:'a1', auditorId:'u2', fechaAuditoria:'2026-07-06', cumplimiento:'CONFORME', evidencia:'Dashboard con Disponibilidad, MTTR, TMF y Cumplimiento actualizado semanalmente.', accionCorrectiva:'', estado:'CERRADA' },
+    { id:'aud5', clausula:'10.2 No conformidad y acción correctiva', requisito:'Ante una falla recurrente, deben tomarse acciones para eliminar la causa raíz.', areaId:'a1', auditorId:'u1', fechaAuditoria:'2026-07-07', cumplimiento:'NO_CONFORME', evidencia:'3 fallas correctivas del mismo tipo (fuga en sello) en el mes sin análisis de causa raíz documentado.', accionCorrectiva:'Abrir estrategia RCM específica para el modo de falla y capacitar al equipo técnico.', estado:'ABIERTA' },
+  ],
+};
+let uidCounter = 1000;
+function newId(prefix){ uidCounter++; return prefix + uidCounter; }
+
+/* ================================================================
+   PLAN DE MANTENIMIENTO — JUNIO/JULIO 2026
+   Genera 60 OT reales (todas completadas), con horario 8:00–16:00,
+   inspecciones diarias, y 5 OT correctivas de excepción en Producción.
+   Fechas exactas provistas: 8 semanas de 3 días cada una.
+================================================================= */
+const WEEKS = [
+  { n:1, dias:['2026-06-03','2026-06-04','2026-06-05'] },
+  { n:2, dias:['2026-06-10','2026-06-11','2026-06-12'] },
+  { n:3, dias:['2026-06-17','2026-06-18','2026-06-19'] },
+  { n:4, dias:['2026-06-24','2026-06-25','2026-06-26'] },
+  { n:5, dias:['2026-07-01','2026-07-02','2026-07-03'] },
+  { n:6, dias:['2026-07-08','2026-07-09','2026-07-10'] },
+  { n:7, dias:['2026-07-15','2026-07-16','2026-07-17'] },
+  { n:8, dias:['2026-07-22','2026-07-23','2026-07-24'] },
+];
+const DATE_TO_WEEK = {};
+WEEKS.forEach(w => w.dias.forEach(d => DATE_TO_WEEK[d] = w.n));
+
+const ELEMENTOS_MANT = ['Sellos mecánicos','Ejes','Acoples','Rodamientos','Bandas transportadoras Perfort'];
+const DESC_MANTENIMIENTO = 'Se realizan cambios de sellos, ejes, acoples y rodamiento, bandas transportadoras marca Perfort.';
+const DESC_INSPECCION = 'Inspección diaria de equipos: recorrido preventivo, verificación de parámetros de operación y detección temprana de anomalías.';
+const DESC_FALLA = 'Falla detectada en línea de producción: intervención correctiva inmediata sobre sellos y rodamientos para restablecer la operación.';
+
+function hhmmAdd(hhmm, minutesToAdd){
+  const [h,m] = hhmm.split(':').map(Number);
+  const total = h*60+m+minutesToAdd;
+  const nh = Math.floor(total/60), nm = total%60;
+  return String(nh).padStart(2,'0')+':'+String(nm).padStart(2,'0');
+}
+function durationHours(inicio, fin){
+  const [h1,m1] = inicio.split(':').map(Number), [h2,m2] = fin.split(':').map(Number);
+  return ((h2*60+m2)-(h1*60+m1))/60;
+}
+
+function generarOrdenesJunioJulio(){
+  const dias = WEEKS.flatMap(w => w.dias); // 24 días en orden
+  const CORRECTIVE_DAY_IDX = [1,6,11,16,21]; // 5 días de excepción (fallos en Producción)
+  let otCounter = 0;
+  const equiposCiclo = ['e1','e2','e3'];
+  const ordenes = [];
+
+  dias.forEach((fecha, dayIdx) => {
+    const numOtsHoy = (dayIdx % 2 === 0) ? 3 : 2; // 12 días x3 + 12 días x2 = 60 OT
+    const esDiaFalla = CORRECTIVE_DAY_IDX.includes(dayIdx);
+
+    // 1) Inspección diaria (siempre la primera OT del día)
+    otCounter++;
+    const areaInsp = (dayIdx % 2 === 0) ? 'a1' : 'a2';
+    ordenes.push({
+      id:newId('ot'), numeroOT:'OT-'+String(otCounter).padStart(5,'0'),
+      fecha, horaInicio:'08:00', horaFin:'08:30',
+      areaId:areaInsp, equipoId:equiposCiclo[dayIdx%3],
+      elemento:'Recorrido general', descripcion:DESC_INSPECCION,
+      responsableId:'u2', prioridad:'BAJA', estado:'COMPLETADA', tipoMantenimiento:'PREVENTIVO',
+      observaciones:'Inspección diaria — sin hallazgos que reporten paro de equipo.',
+    });
+
+    // 2) OT restantes del día (mantenimiento preventivo, salvo 5 días de excepción correctiva)
+    const restantes = numOtsHoy - 1;
+    const slots = restantes === 2
+      ? [ {inicio:'09:30', fin:'11:00'}, {inicio:'13:00', fin:'14:30'} ]
+      : [ {inicio:'10:00', fin:'11:30'} ];
+
+    slots.forEach((slot, slotIdx)=>{
+      otCounter++;
+      const esFallaAqui = esDiaFalla && slotIdx===0; // 1 falla por día de excepción = 5 en total
+      const elemento = ELEMENTOS_MANT[otCounter % ELEMENTOS_MANT.length];
+      if(esFallaAqui){
+        const fin = hhmmAdd(slot.inicio, 120); // fallas toman más tiempo de intervención
+        ordenes.push({
+          id:newId('ot'), numeroOT:'OT-'+String(otCounter).padStart(5,'0'),
+          fecha, horaInicio:slot.inicio, horaFin:fin,
+          areaId:'a1', equipoId:equiposCiclo[(otCounter+1)%3],
+          elemento, descripcion:DESC_FALLA,
+          responsableId:'u3', prioridad:'ALTA', estado:'COMPLETADA', tipoMantenimiento:'CORRECTIVO',
+          observaciones:'Falla resuelta el mismo día. Se registró en Incidencias y se generó costo de reparación.',
+        });
+      } else {
+        ordenes.push({
+          id:newId('ot'), numeroOT:'OT-'+String(otCounter).padStart(5,'0'),
+          fecha, horaInicio:slot.inicio, horaFin:slot.fin,
+          areaId: equiposCiclo[otCounter%3]==='e3' ? 'a2' : 'a1',
+          equipoId:equiposCiclo[otCounter%3],
+          elemento, descripcion:DESC_MANTENIMIENTO,
+          responsableId:'u3', prioridad:'MEDIA', estado:'COMPLETADA', tipoMantenimiento:'PREVENTIVO',
+          observaciones:'',
+        });
+      }
+    });
+  });
+
+  ordenes.forEach(o=>{ o.duracionMinutos = Math.round(durationHours(o.horaInicio,o.horaFin)*60); o.semana = DATE_TO_WEEK[o.fecha]; });
+  return ordenes;
+}
+
+function generarCostosDeFallas(ordenesFalla){
+  return ordenesFalla.map((o,i)=>({
+    id:newId('co'), ordenTrabajoId:o.id,
+    manoDeObra: 90, materiales: 15 + (i*3), repuestos: 60 + (i*8), serviciosExternos: (i===2? 45:0),
+    fecha:o.fecha,
+  }));
+}
+
+DB.ordenes = generarOrdenesJunioJulio();
+DB.costos = generarCostosDeFallas(DB.ordenes.filter(o=>o.tipoMantenimiento==='CORRECTIVO'));
+
+const LABELS = {
+  estadoOT: { PENDIENTE:'Pendiente', EN_PROGRESO:'En progreso', PAUSADA:'Pausada', COMPLETADA:'Completada', CANCELADA:'Cancelada' },
+  prioridad: { BAJA:'Baja', MEDIA:'Media', ALTA:'Alta', CRITICA:'Crítica' },
+  tipoMant: { PREVENTIVO:'Preventivo', CORRECTIVO:'Correctivo', PREDICTIVO:'Predictivo', ANALISIS_VIBRACIONES:'Análisis de vibraciones', TERMOGRAFIA:'Termografía', ANALISIS_ESTRUCTURAL:'Análisis estructural' },
+  estadoEquipo: { OPERATIVO:'Operativo', EN_MANTENIMIENTO:'En mantenimiento', FUERA_DE_SERVICIO:'Fuera de servicio', DADO_DE_BAJA:'Dado de baja' },
+  criticidad: { BAJA:'Baja', MEDIA:'Media', ALTA:'Alta' },
+  estadoIncidencia: { ABIERTA:'Abierta', EN_REVISION:'En revisión', RESUELTA:'Resuelta', CERRADA:'Cerrada' },
+  estadoOC: { BORRADOR:'Borrador', ENVIADA:'Enviada', APROBADA:'Aprobada', RECIBIDA:'Recibida', CANCELADA:'Cancelada' },
+  rol: { ADMINISTRADOR:'Administrador', SUPERVISOR:'Supervisor', TECNICO:'Técnico' },
+  tipoEstrategia: { RCM:'RCM (Centrado en Confiabilidad)', TPM:'TPM (Mantenimiento Productivo Total)', PREVENTIVO_TIEMPO:'Preventivo basado en tiempo', PREVENTIVO_CONDICION:'Preventivo basado en condición', PREDICTIVO:'Predictivo' },
+  frecuencia: { DIARIA:'Diaria', SEMANAL:'Semanal', QUINCENAL:'Quincenal', MENSUAL:'Mensual', TRIMESTRAL:'Trimestral', SEMESTRAL:'Semestral', ANUAL:'Anual' },
+  estadoEstrategia: { PLANIFICADA:'Planificada', EN_EJECUCION:'En ejecución', EN_REVISION:'En revisión', COMPLETADA:'Completada' },
+  clausulaISO: {
+    '4.1 Contexto de la organización':'4.1 Contexto de la organización',
+    '6.1 Acciones para abordar riesgos y oportunidades':'6.1 Acciones para abordar riesgos y oportunidades',
+    '7.1.3 Infraestructura':'7.1.3 Infraestructura',
+    '7.1.5 Recursos de seguimiento y medición':'7.1.5 Recursos de seguimiento y medición',
+    '7.2 Competencia':'7.2 Competencia',
+    '8.5.1 Control de la producción y provisión del servicio':'8.5.1 Control de la producción y provisión del servicio',
+    '9.1 Seguimiento, medición, análisis y evaluación':'9.1 Seguimiento, medición, análisis y evaluación',
+    '10.2 No conformidad y acción correctiva':'10.2 No conformidad y acción correctiva',
+  },
+  cumplimientoISO: { CONFORME:'Conforme', OBSERVACION:'Observación', NO_CONFORME:'No conforme' },
+  estadoAuditoria: { ABIERTA:'Abierta', EN_PROCESO:'En proceso', CERRADA:'Cerrada' },
+};
+function badgeClassFor(kind, value){
+  const map = {
+    estadoOT: { PENDIENTE:'badge-neutral', EN_PROGRESO:'badge-info', PAUSADA:'badge-warn', COMPLETADA:'badge-ok', CANCELADA:'badge-danger' },
+    prioridad: { BAJA:'badge-neutral', MEDIA:'badge-info', ALTA:'badge-warn', CRITICA:'badge-danger' },
+    estadoEquipo: { OPERATIVO:'badge-ok', EN_MANTENIMIENTO:'badge-warn', FUERA_DE_SERVICIO:'badge-danger', DADO_DE_BAJA:'badge-neutral' },
+    criticidad: { BAJA:'badge-neutral', MEDIA:'badge-info', ALTA:'badge-danger' },
+    estadoIncidencia: { ABIERTA:'badge-danger', EN_REVISION:'badge-warn', RESUELTA:'badge-ok', CERRADA:'badge-neutral' },
+    estadoOC: { BORRADOR:'badge-neutral', ENVIADA:'badge-info', APROBADA:'badge-warn', RECIBIDA:'badge-ok', CANCELADA:'badge-danger' },
+    estadoEstrategia: { PLANIFICADA:'badge-neutral', EN_EJECUCION:'badge-info', EN_REVISION:'badge-warn', COMPLETADA:'badge-ok' },
+    cumplimientoISO: { CONFORME:'badge-ok', OBSERVACION:'badge-warn', NO_CONFORME:'badge-danger' },
+    estadoAuditoria: { ABIERTA:'badge-danger', EN_PROCESO:'badge-warn', CERRADA:'badge-ok' },
+  };
+  return (map[kind] && map[kind][value]) || 'badge-neutral';
+}
+function badge(kind, value){
+  if(!value) return '';
+  const text = (LABELS[kind] && LABELS[kind][value]) || value;
+  return `<span class="badge ${badgeClassFor(kind,value)}">${text}</span>`;
+}
+</script>
+<script>
+/* ================================================================
+   NEXUS CMMS — ESTADO GLOBAL, NAVEGACIÓN Y UTILIDADES
+================================================================= */
+const STATE = {
+  route: 'dashboard',
+  sidebarCollapsed: false,
+  mobileOpen: false,
+  theme: 'light',
+  user: { nombre:'Ana Gómez', rol:'ADMINISTRADOR' },
+  tables: {}, // per-module: { search, filters:{}, sortKey, sortDir, page, pageSize, selected:Set }
+};
+
+const NAV = [
+  { group:'General', items:[
+    { id:'dashboard', label:'Dashboard', icon:'grid' },
+  ]},
+  { group:'Mantenimiento', items:[
+    { id:'ordenes', label:'Órdenes de Trabajo', icon:'clipboard' },
+    { id:'preventivo', label:'Mantenimiento Preventivo', icon:'wrench' },
+    { id:'correctivo', label:'Mantenimiento Correctivo', icon:'wrench' },
+    { id:'predictivo', label:'Mantenimiento Predictivo', icon:'activity' },
+    { id:'vibraciones', label:'Análisis de Vibraciones', icon:'radio' },
+    { id:'termografia', label:'Termografía', icon:'thermo' },
+    { id:'estructural', label:'Análisis Estructural', icon:'layers' },
+  ]},
+  { group:'Activos', items:[
+    { id:'equipos', label:'Equipos', icon:'cpu' },
+    { id:'inventario', label:'Inventario', icon:'box' },
+    { id:'incidencias', label:'Incidencias', icon:'alert' },
+  ]},
+  { group:'Compras y Finanzas', items:[
+    { id:'ordenesCompra', label:'Órdenes de Compra', icon:'cart' },
+    { id:'costos', label:'Costos', icon:'dollar' },
+    { id:'presupuesto', label:'Presupuesto', icon:'pie' },
+  ]},
+  { group:'Gestión Estratégica', items:[
+    { id:'estrategias', label:'Planificador de Estrategias', icon:'target' },
+    { id:'auditoria', label:'Auditoría ISO 9001', icon:'shield' },
+  ]},
+  { group:'Sistema', items:[
+    { id:'reportes', label:'Reportes', icon:'file' },
+    { id:'configuracion', label:'Configuración', icon:'settings' },
+  ]},
+];
+const NAV_FLAT = NAV.flatMap(g=>g.items);
+
+/* ---------- Formatters ---------- */
+function fmtMoney(n){ return '$' + Number(n||0).toLocaleString('es-PA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtNum(n, d=0){ return Number(n||0).toLocaleString('es-PA',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fmtDate(s){ if(!s) return '—'; const d = new Date(s+'T00:00:00'); if(isNaN(d)) return s; return d.toLocaleDateString('es-PA',{day:'2-digit',month:'short',year:'numeric'}); }
+function fmtDateTime(s){ if(!s) return '—'; return s; }
+function esc(s){ return String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+/* ---------- Toasts ---------- */
+function toast(msg, type='ok'){
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type==='danger'?'danger':'ok');
+  el.innerHTML = (type==='danger'?ICONS.alert:ICONS.checkCircle) + `<span>${esc(msg)}</span>`;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.transition='opacity .3s, transform .3s'; el.style.opacity='0'; el.style.transform='translateX(16px)'; setTimeout(()=>el.remove(),300); }, 2800);
+}
+
+/* ---------- Modal ---------- */
+function openModal(title, bodyHtml, footHtml, opts={}){
+  closeModal();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'activeModal';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:${opts.width||'560px'}">
+      <div class="modal-head">
+        <h3>${esc(title)}</h3>
+        <button class="icon-btn" onclick="closeModal()">${ICONS.x}</button>
+      </div>
+      <div class="modal-body">${bodyHtml}</div>
+      ${footHtml? `<div class="modal-foot">${footHtml}</div>` : ''}
+    </div>`;
+  overlay.addEventListener('mousedown', (e)=>{ if(e.target===overlay) closeModal(); });
+  document.body.appendChild(overlay);
+  requestAnimationFrame(()=> overlay.classList.add('open'));
+}
+function closeModal(){
+  const m = document.getElementById('activeModal');
+  if(m){ m.classList.remove('open'); setTimeout(()=>m.remove(),150); }
+}
+function confirmDialog(title, message, onConfirm){
+  openModal(title, `<p style="color:var(--text-dim); font-size:13.5px; line-height:1.6;">${esc(message)}</p>`,
+    `<button class="btn" onclick="closeModal()">Cancelar</button>
+     <button class="btn btn-danger-ghost" id="confirmBtn">Confirmar</button>`);
+  document.getElementById('confirmBtn').onclick = ()=>{ onConfirm(); closeModal(); };
+}
+
+/* ---------- Table state helper ---------- */
+function getTableState(key, defaults={}){
+  if(!STATE.tables[key]){
+    STATE.tables[key] = Object.assign({ search:'', filters:{}, sortKey:null, sortDir:'asc', page:1, pageSize:8, selected:new Set() }, defaults);
+  }
+  return STATE.tables[key];
+}
+function setRoute(route){
+  STATE.route = route;
+  STATE.mobileOpen = false;
+  renderApp();
+}
+window.setRoute = setRoute;
+
+/* ================================================================
+   NEXUS CMMS — MOTOR GENÉRICO DE TABLAS / CRUD
+   Un solo motor reutilizado por todos los módulos: búsqueda,
+   filtros, orden, paginación, selección múltiple y formularios.
+================================================================= */
+function getRows(cfg){
+  let rows = DB[cfg.collection].slice();
+  if(cfg.extraFilter) rows = rows.filter(cfg.extraFilter);
+  return rows;
+}
+function applyTableProcessing(key, rows, cfg){
+  const st = getTableState(key);
+  // search
+  if(st.search){
+    const q = st.search.toLowerCase();
+    rows = rows.filter(r => cfg.searchable.some(f => String(getField(r,f)??'').toLowerCase().includes(q)));
+  }
+  // filters
+  (cfg.filters||[]).forEach(f=>{
+    const val = st.filters[f.key];
+    if(val){ rows = rows.filter(r => String(getField(r,f.key)) === String(val)); }
+  });
+  // sort
+  if(st.sortKey){
+    rows = rows.slice().sort((a,b)=>{
+      let av = getField(a, st.sortKey), bv = getField(b, st.sortKey);
+      if(av==null) av=''; if(bv==null) bv='';
+      if(typeof av === 'number' && typeof bv === 'number') return st.sortDir==='asc'? av-bv : bv-av;
+      av = String(av).toLowerCase(); bv = String(bv).toLowerCase();
+      if(av<bv) return st.sortDir==='asc'? -1:1;
+      if(av>bv) return st.sortDir==='asc'? 1:-1;
+      return 0;
+    });
+  }
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total/st.pageSize));
+  if(st.page>totalPages) st.page = totalPages;
+  const start = (st.page-1)*st.pageSize;
+  const pageRows = rows.slice(start, start+st.pageSize);
+  return { pageRows, total, totalPages };
+}
+function getField(obj, path){
+  return path.split('.').reduce((o,k)=> o? o[k] : undefined, obj);
+}
+
+function renderToolbar(key, cfg){
+  const st = getTableState(key);
+  const filterSelects = (cfg.filters||[]).map(f=>{
+    const opts = f.options();
+    return `<select class="select-field" onchange="onFilterChange('${key}','${f.key}',this.value)">
+      <option value="">${esc(f.label)}: Todos</option>
+      ${opts.map(o=>`<option value="${esc(o.value)}" ${st.filters[f.key]===o.value?'selected':''}>${esc(o.label)}</option>`).join('')}
+    </select>`;
+  }).join('');
+  return `
+  <div class="toolbar">
+    <div class="tb-search">${ICONS.search}<input type="text" placeholder="Buscar en ${esc(cfg.title.toLowerCase())}..." value="${esc(st.search)}" oninput="onSearchInput('${key}',this.value)"/></div>
+    ${filterSelects}
+    <div class="spacer"></div>
+    ${cfg.exportable!==false? `<button class="btn btn-sm" onclick="exportCSV('${key}')">${ICONS.download}Exportar CSV</button>`:''}
+    ${cfg.creatable!==false? `<button class="btn btn-primary btn-sm" onclick="openRecordModal('${key}', null)">${ICONS.plus}${esc(cfg.newLabel||'Nuevo')}</button>`:''}
+  </div>`;
+}
+
+function renderTablePage(key, cfg){
+  const st = getTableState(key);
+  const rows = getRows(cfg);
+  const { pageRows, total, totalPages } = applyTableProcessing(key, rows, cfg);
+
+  if(total===0){
+    return renderToolbar(key,cfg) + `
+    <div class="table-wrap"><div class="empty-state">
+      ${ICONS[cfg.icon]||ICONS.box}
+      <h4>Sin registros</h4>
+      <p>${st.search || Object.values(st.filters).some(Boolean) ? 'No hay resultados para los filtros aplicados.' : (cfg.emptyText||'Aún no se han creado registros. Usa "Nuevo" para comenzar.')}</p>
+    </div></div>`;
+  }
+
+  const thead = cfg.columns.map(c=>{
+    const arrow = st.sortKey===c.key ? (st.sortDir==='asc'?'▲':'▼') : '';
+    return `<th onclick="onSortClick('${key}','${c.key}')">${esc(c.label)} <span class="sort-arrow">${arrow}</span></th>`;
+  }).join('');
+
+  const tbody = pageRows.map(row=>{
+    const tds = cfg.columns.map(c=> `<td>${c.render? c.render(row) : esc(getField(row,c.key)??'—')}</td>`).join('');
+    return `<tr>
+      ${tds}
+      <td class="td-actions">
+        ${cfg.onView? `<button class="icon-btn btn-sm" title="Ver" onclick="cfgAction('${key}','view','${row.id}')">${ICONS.search}</button>`:''}
+        <button class="icon-btn btn-sm" title="Editar" onclick="openRecordModal('${key}','${row.id}')">${ICONS.edit}</button>
+        <button class="icon-btn btn-sm" title="Eliminar" onclick="onDeleteClick('${key}','${row.id}')">${ICONS.trash}</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  const startN = (st.page-1)*st.pageSize+1, endN = Math.min(st.page*st.pageSize, total);
+  let pageBtns = '';
+  for(let p=1; p<=totalPages; p++){
+    if(totalPages>7 && Math.abs(p-st.page)>2 && p!==1 && p!==totalPages){ if(p===2||p===totalPages-1) pageBtns+=`<span style="color:var(--text-faint);padding:0 2px;">…</span>`; continue; }
+    pageBtns += `<button class="page-btn ${p===st.page?'active':''}" onclick="onPageClick('${key}',${p})">${p}</button>`;
+  }
+
+  return renderToolbar(key,cfg) + `
+  <div class="table-wrap">
+    <div style="overflow-x:auto;">
+    <table><thead><tr>${thead}<th>Acciones</th></tr></thead><tbody>${tbody}</tbody></table>
+    </div>
+    <div class="table-footer">
+      <span class="results-count">Mostrando ${startN}–${endN} de ${total} registros</span>
+      <div class="pagination">
+        <button class="page-btn" ${st.page<=1?'disabled':''} onclick="onPageClick('${key}',${st.page-1})">${ICONS.chevL}</button>
+        ${pageBtns}
+        <button class="page-btn" ${st.page>=totalPages?'disabled':''} onclick="onPageClick('${key}',${st.page+1})">${ICONS.chevR}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function onSearchInput(key, val){
+  getTableState(key).search = val; getTableState(key).page = 1;
+  clearTimeout(window.__searchDebounce);
+  window.__searchDebounce = setTimeout(()=> rerenderContentOnly(), 180);
+}
+function onFilterChange(key, fkey, val){ getTableState(key).filters[fkey]=val; getTableState(key).page=1; renderApp(); }
+function onSortClick(key, colKey){
+  const st = getTableState(key);
+  if(st.sortKey===colKey){ st.sortDir = st.sortDir==='asc'?'desc':'asc'; } else { st.sortKey=colKey; st.sortDir='asc'; }
+  renderApp();
+}
+function onPageClick(key, p){ if(p<1) return; getTableState(key).page = p; renderApp(); }
+function rerenderContentOnly(){
+  // preserves focus in search input while filtering
+  const active = document.activeElement;
+  const isSearch = active && active.matches && active.matches('.tb-search input');
+  const val = isSearch? active.value : null;
+  const selStart = isSearch? active.selectionStart : null;
+  renderApp();
+  if(isSearch){
+    const input = document.querySelector('.tb-search input');
+    if(input){ input.focus(); input.setSelectionRange(selStart,selStart); }
+  }
+}
+
+function onDeleteClick(key, id){
+  const cfg = MODULES[key];
+  confirmDialog('Eliminar registro', '¿Seguro que deseas eliminar este registro? Esta acción no se puede deshacer.', ()=>{
+    const arr = DB[cfg.collection];
+    const idx = arr.findIndex(r=>r.id===id);
+    if(idx>-1) arr.splice(idx,1);
+    toast('Registro eliminado correctamente');
+    renderApp();
+  });
+}
+
+function cfgAction(key, action, id){
+  const cfg = MODULES[key];
+  if(action==='view' && cfg.onView) cfg.onView(id);
+}
+
+/* ---------- Formularios genéricos (modal crear/editar) ---------- */
+function fieldInputHtml(f, value){
+  const val = value==null? (f.default!==undefined? f.default : '') : value;
+  if(f.type==='select'){
+    const opts = f.options();
+    return `<select id="fld_${f.key}">
+      <option value="">Seleccione...</option>
+      ${opts.map(o=>`<option value="${esc(o.value)}" ${String(val)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}
+    </select>`;
+  }
+  if(f.type==='textarea'){
+    return `<textarea id="fld_${f.key}" placeholder="${esc(f.placeholder||'')}">${esc(val)}</textarea>`;
+  }
+  if(f.type==='date'){
+    return `<input type="date" id="fld_${f.key}" value="${esc(val)}"/>`;
+  }
+  if(f.type==='time'){
+    return `<input type="time" id="fld_${f.key}" value="${esc(val)}"/>`;
+  }
+  if(f.type==='number'){
+    return `<input type="number" step="${f.step||1}" id="fld_${f.key}" value="${esc(val)}" placeholder="${esc(f.placeholder||'')}"/>`;
+  }
+  return `<input type="text" id="fld_${f.key}" value="${esc(val)}" placeholder="${esc(f.placeholder||'')}"/>`;
+}
+
+function openRecordModal(key, id){
+  const cfg = MODULES[key];
+  const isEdit = !!id;
+  const record = isEdit ? DB[cfg.collection].find(r=>r.id===id) : (cfg.newDefaults? cfg.newDefaults() : {});
+  const fields = cfg.formFields;
+  const body = `<div class="form-row">
+    ${fields.map(f=>`
+      <div class="form-group ${f.full?'full':''}" id="grp_${f.key}">
+        <label>${esc(f.label)} ${f.required?'<span class="req">*</span>':''}</label>
+        ${fieldInputHtml(f, record[f.key])}
+        <span class="field-error">Este campo es obligatorio.</span>
+      </div>`).join('')}
+  </div>`;
+  const foot = `
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveRecord('${key}', ${isEdit? `'${id}'`:'null'})">${ICONS.checkCircle} Guardar</button>`;
+  openModal((isEdit? 'Editar: ':'Nuevo: ') + cfg.singular, body, foot, {width: cfg.modalWidth||'620px'});
+}
+
+function saveRecord(key, id){
+  const cfg = MODULES[key];
+  const fields = cfg.formFields;
+  let valid = true;
+  const data = {};
+  fields.forEach(f=>{
+    const el = document.getElementById('fld_'+f.key);
+    let v = el.value;
+    const grp = document.getElementById('grp_'+f.key);
+    if(f.required && !v){ valid=false; grp.classList.add('invalid'); } else { grp.classList.remove('invalid'); }
+    if(f.type==='number') v = v===''? null : Number(v);
+    data[f.key] = v;
+  });
+  if(!valid){ toast('Completa los campos obligatorios', 'danger'); return; }
+  if(cfg.beforeSave){ const err = cfg.beforeSave(data, id); if(err){ toast(err,'danger'); return; } }
+
+  if(id){
+    const arr = DB[cfg.collection];
+    const idx = arr.findIndex(r=>r.id===id);
+    arr[idx] = Object.assign({}, arr[idx], data);
+  } else {
+    data.id = newId(cfg.idPrefix||'x');
+    if(cfg.onCreateExtra) cfg.onCreateExtra(data);
+    DB[cfg.collection].push(data);
+  }
+  closeModal();
+  toast(id? 'Registro actualizado correctamente' : 'Registro creado correctamente');
+  renderApp();
+}
+
+/* ---------- Exportar CSV ---------- */
+function exportCSV(key){
+  const cfg = MODULES[key];
+  const rows = getRows(cfg);
+  const cols = cfg.columns;
+  const header = cols.map(c=>c.label).join(',');
+  const lines = rows.map(r=> cols.map(c=>{
+    let v = getField(r,c.key);
+    v = (v==null? '' : String(v)).replace(/"/g,'""');
+    return `"${v}"`;
+  }).join(','));
+  const csv = [header, ...lines].join('\n');
+  const blob = new Blob(["\ufeff"+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${key}_export.csv`; a.click();
+  URL.revokeObjectURL(url);
+  toast('Exportación CSV generada');
+}
+
+/* ================================================================
+   NEXUS CMMS — HELPERS DE REFERENCIA (lookup entre tablas)
+================================================================= */
+function areaName(id){ const a = DB.areas.find(x=>x.id===id); return a? a.nombre : '—'; }
+function equipoName(id){ const e = DB.equipos.find(x=>x.id===id); return e? `${e.codigo} · ${e.nombre}` : '—'; }
+function usuarioName(id){ const u = DB.usuarios.find(x=>x.id===id); return u? u.nombre : '—'; }
+function opt(arr, valueKey, labelFn){ return arr.map(x=>({value:x[valueKey], label:labelFn(x)})); }
+function enumOpts(dict){ return Object.entries(dict).map(([value,label])=>({value,label})); }
+
+/* ================================================================
+   NEXUS CMMS — REGISTRO DE MÓDULOS (configuración CRUD por módulo)
+================================================================= */
+const MODULES = {};
+
+MODULES.ordenes = {
+  collection:'ordenes', idPrefix:'ot', title:'Órdenes de Trabajo', singular:'Orden de Trabajo', icon:'clipboard', newLabel:'Nueva OT',
+  searchable:['numeroOT','descripcion','elemento'],
+  filters:[
+    { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoOT) },
+    { key:'prioridad', label:'Prioridad', options:()=>enumOpts(LABELS.prioridad) },
+    { key:'tipoMantenimiento', label:'Tipo', options:()=>enumOpts(LABELS.tipoMant) },
+    { key:'areaId', label:'Área', options:()=>opt(DB.areas,'id',a=>a.nombre) },
+    { key:'semana', label:'Semana', options:()=> WEEKS.map(w=>({value:String(w.n), label:'Semana '+w.n})) },
+  ],
+  columns:[
+    { key:'numeroOT', label:'N° OT', render:r=>`<span class="mono" style="font-weight:700;">${esc(r.numeroOT)}</span>` },
+    { key:'fecha', label:'Fecha', render:r=>fmtDate(r.fecha) },
+    { key:'horaInicio', label:'Horario', render:r=> r.horaInicio? `<span class="mono">${esc(r.horaInicio)}–${esc(r.horaFin||'—')}</span>` : '—' },
+    { key:'duracionMinutos', label:'Duración', render:r=> r.duracionMinutos!=null? `${fmtNum(r.duracionMinutos/60,1)} h` : '—' },
+    { key:'equipoId', label:'Equipo', render:r=>esc(equipoName(r.equipoId)) },
+    { key:'tipoMantenimiento', label:'Tipo', render:r=>badge('tipoMant',r.tipoMantenimiento).replace('badge-neutral','badge-info') || esc(LABELS.tipoMant[r.tipoMantenimiento]) },
+    { key:'prioridad', label:'Prioridad', render:r=>badge('prioridad', r.prioridad) },
+    { key:'responsableId', label:'Responsable', render:r=>esc(usuarioName(r.responsableId)) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoOT', r.estado) },
+  ],
+  formFields:[
+    { key:'numeroOT', label:'Número de OT', required:true, placeholder:'OT-00004' },
+    { key:'fecha', label:'Fecha', type:'date', required:true },
+    { key:'horaInicio', label:'Hora inicio', type:'time' },
+    { key:'horaFin', label:'Hora final', type:'time' },
+    { key:'areaId', label:'Área', type:'select', required:true, options:()=>opt(DB.areas,'id',a=>a.nombre) },
+    { key:'equipoId', label:'Equipo', type:'select', required:true, options:()=>opt(DB.equipos,'id',e=>`${e.codigo} · ${e.nombre}`) },
+    { key:'elemento', label:'Elemento', placeholder:'Ej. Rodamiento eje principal' },
+    { key:'responsableId', label:'Responsable', type:'select', required:true, options:()=>opt(DB.usuarios,'id',u=>u.nombre) },
+    { key:'prioridad', label:'Prioridad', type:'select', required:true, options:()=>enumOpts(LABELS.prioridad) },
+    { key:'tipoMantenimiento', label:'Tipo de mantenimiento', type:'select', required:true, options:()=>enumOpts(LABELS.tipoMant) },
+    { key:'estado', label:'Estado', type:'select', required:true, options:()=>enumOpts(LABELS.estadoOT) },
+    { key:'descripcion', label:'Descripción', type:'textarea', required:true, full:true, placeholder:'Describe el trabajo a realizar...' },
+    { key:'observaciones', label:'Observaciones', type:'textarea', full:true },
+  ],
+  newDefaults(){ return { estado:'PENDIENTE', prioridad:'MEDIA', fecha:new Date().toISOString().slice(0,10) }; },
+  modalWidth:'720px',
+};
+
+MODULES.equipos = {
+  collection:'equipos', idPrefix:'e', title:'Equipos', singular:'Equipo', icon:'cpu', newLabel:'Nuevo equipo',
+  searchable:['codigo','nombre','marca','modelo','ubicacion'],
+  filters:[
+    { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoEquipo) },
+    { key:'criticidad', label:'Criticidad', options:()=>enumOpts(LABELS.criticidad) },
+    { key:'areaId', label:'Área', options:()=>opt(DB.areas,'id',a=>a.nombre) },
+  ],
+  columns:[
+    { key:'codigo', label:'Código', render:r=>`<span class="mono" style="font-weight:700;">${esc(r.codigo)}</span>` },
+    { key:'nombre', label:'Nombre' },
+    { key:'marca', label:'Marca / Modelo', render:r=>esc(`${r.marca||'—'} ${r.modelo||''}`) },
+    { key:'areaId', label:'Área', render:r=>esc(areaName(r.areaId)) },
+    { key:'criticidad', label:'Criticidad', render:r=>badge('criticidad', r.criticidad) },
+    { key:'horasOperacion', label:'Hrs. operación', render:r=>fmtNum(r.horasOperacion) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoEquipo', r.estado) },
+  ],
+  formFields:[
+    { key:'codigo', label:'Código', required:true, placeholder:'EQ-1003' },
+    { key:'nombre', label:'Nombre', required:true },
+    { key:'marca', label:'Marca' },
+    { key:'modelo', label:'Modelo' },
+    { key:'areaId', label:'Área', type:'select', required:true, options:()=>opt(DB.areas,'id',a=>a.nombre) },
+    { key:'ubicacion', label:'Ubicación' },
+    { key:'estado', label:'Estado', type:'select', required:true, options:()=>enumOpts(LABELS.estadoEquipo) },
+    { key:'criticidad', label:'Criticidad', type:'select', required:true, options:()=>enumOpts(LABELS.criticidad) },
+    { key:'fechaInstalacion', label:'Fecha de instalación', type:'date' },
+    { key:'horasOperacion', label:'Horas de operación', type:'number', step:'0.1' },
+  ],
+  newDefaults(){ return { estado:'OPERATIVO', criticidad:'MEDIA', horasOperacion:0 }; },
+  modalWidth:'680px',
+};
+
+MODULES.repuestos = {
+  collection:'repuestos', idPrefix:'r', title:'Inventario', singular:'Repuesto', icon:'box', newLabel:'Nuevo repuesto',
+  searchable:['codigo','nombre','descripcion','proveedor'],
+  filters:[
+    { key:'proveedor', label:'Proveedor', options:()=>{ const s=[...new Set(DB.repuestos.map(r=>r.proveedor).filter(Boolean))]; return s.map(v=>({value:v,label:v})); } },
+  ],
+  columns:[
+    { key:'codigo', label:'Código', render:r=>`<span class="mono" style="font-weight:700;">${esc(r.codigo)}</span>` },
+    { key:'nombre', label:'Repuesto' },
+    { key:'cantidad', label:'Stock', render:r=>{
+        let cls='badge-ok', txt='Normal';
+        if(r.cantidad<=r.stockCritico){ cls='badge-danger'; txt='Crítico'; }
+        else if(r.cantidad<=r.stockMinimo){ cls='badge-warn'; txt='Bajo'; }
+        return `${fmtNum(r.cantidad)} <span class="badge ${cls}" style="margin-left:6px;">${txt}</span>`;
+      } },
+    { key:'stockMinimo', label:'Stock mín.' },
+    { key:'costoUnitario', label:'Costo unit.', render:r=>fmtMoney(r.costoUnitario) },
+    { key:'proveedor', label:'Proveedor' },
+    { key:'ubicacion', label:'Ubicación' },
+  ],
+  formFields:[
+    { key:'codigo', label:'Código', required:true, placeholder:'RP-103' },
+    { key:'nombre', label:'Nombre del repuesto', required:true },
+    { key:'descripcion', label:'Descripción', full:true, type:'textarea' },
+    { key:'cantidad', label:'Cantidad en stock', type:'number', required:true },
+    { key:'stockMinimo', label:'Stock mínimo', type:'number', required:true },
+    { key:'stockCritico', label:'Stock crítico', type:'number', required:true },
+    { key:'costoUnitario', label:'Costo unitario ($)', type:'number', step:'0.01', required:true },
+    { key:'proveedor', label:'Proveedor' },
+    { key:'ubicacion', label:'Ubicación' },
+  ],
+  newDefaults(){ return { cantidad:0, stockMinimo:0, stockCritico:0 }; },
+  modalWidth:'680px',
+};
+
+MODULES.incidencias = {
+  collection:'incidencias', idPrefix:'i', title:'Incidencias', singular:'Incidencia', icon:'alert', newLabel:'Nueva incidencia',
+  searchable:['tipoIncidencia','descripcion'],
+  filters:[
+    { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoIncidencia) },
+    { key:'criticidad', label:'Criticidad', options:()=>enumOpts(LABELS.criticidad) },
+  ],
+  columns:[
+    { key:'fecha', label:'Fecha', render:r=>fmtDate(r.fecha) },
+    { key:'equipoId', label:'Equipo', render:r=>esc(equipoName(r.equipoId)) },
+    { key:'tipoIncidencia', label:'Tipo' },
+    { key:'criticidad', label:'Criticidad', render:r=>badge('criticidad', r.criticidad) },
+    { key:'responsableId', label:'Responsable', render:r=>esc(usuarioName(r.responsableId)) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoIncidencia', r.estado) },
+  ],
+  formFields:[
+    { key:'fecha', label:'Fecha', type:'date', required:true },
+    { key:'equipoId', label:'Equipo', type:'select', required:true, options:()=>opt(DB.equipos,'id',e=>`${e.codigo} · ${e.nombre}`) },
+    { key:'tipoIncidencia', label:'Tipo de incidencia', required:true, placeholder:'Fuga, ruido, sobrecalentamiento...' },
+    { key:'criticidad', label:'Criticidad', type:'select', required:true, options:()=>enumOpts(LABELS.criticidad) },
+    { key:'responsableId', label:'Responsable', type:'select', required:true, options:()=>opt(DB.usuarios,'id',u=>u.nombre) },
+    { key:'estado', label:'Estado', type:'select', required:true, options:()=>enumOpts(LABELS.estadoIncidencia) },
+    { key:'descripcion', label:'Descripción', type:'textarea', required:true, full:true },
+    { key:'accionTomada', label:'Acción tomada', type:'textarea', full:true },
+  ],
+  newDefaults(){ return { estado:'ABIERTA', criticidad:'MEDIA', fecha:new Date().toISOString().slice(0,10) }; },
+  modalWidth:'680px',
+};
+
+MODULES.ordenesCompra = {
+  collection:'ordenesCompra', idPrefix:'oc', title:'Órdenes de Compra', singular:'Orden de Compra', icon:'cart', newLabel:'Nueva OC',
+  searchable:['numeroOC','proveedor','material'],
+  filters:[ { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoOC) } ],
+  columns:[
+    { key:'numeroOC', label:'N° OC', render:r=>`<span class="mono" style="font-weight:700;">${esc(r.numeroOC)}</span>` },
+    { key:'fecha', label:'Fecha', render:r=>fmtDate(r.fecha) },
+    { key:'proveedor', label:'Proveedor' },
+    { key:'material', label:'Material' },
+    { key:'cantidad', label:'Cantidad' },
+    { key:'precio', label:'Precio unit.', render:r=>fmtMoney(r.precio) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoOC', r.estado) },
+  ],
+  formFields:[
+    { key:'numeroOC', label:'Número de OC', required:true, placeholder:'OC-0003' },
+    { key:'fecha', label:'Fecha', type:'date', required:true },
+    { key:'proveedor', label:'Proveedor', required:true },
+    { key:'material', label:'Material', required:true },
+    { key:'cantidad', label:'Cantidad', type:'number', required:true },
+    { key:'precio', label:'Precio unitario ($)', type:'number', step:'0.01', required:true },
+    { key:'estado', label:'Estado', type:'select', required:true, options:()=>enumOpts(LABELS.estadoOC) },
+  ],
+  newDefaults(){ return { estado:'BORRADOR', fecha:new Date().toISOString().slice(0,10) }; },
+  modalWidth:'640px',
+};
+
+MODULES.areas = {
+  collection:'areas', idPrefix:'a', title:'Áreas de Planta', singular:'Área', icon:'building', newLabel:'Nueva área', exportable:false,
+  searchable:['nombre','descripcion'], filters:[],
+  columns:[ { key:'nombre', label:'Nombre' }, { key:'descripcion', label:'Descripción' } ],
+  formFields:[
+    { key:'nombre', label:'Nombre del área', required:true, placeholder:'Producción Detergente' },
+    { key:'descripcion', label:'Descripción', type:'textarea', full:true },
+  ],
+  newDefaults(){ return {}; }, modalWidth:'520px',
+};
+
+MODULES.usuarios = {
+  collection:'usuarios', idPrefix:'u', title:'Usuarios', singular:'Usuario', icon:'users', newLabel:'Nuevo usuario', exportable:false,
+  searchable:['nombre','email'],
+  filters:[ { key:'rol', label:'Rol', options:()=>enumOpts(LABELS.rol) } ],
+  columns:[
+    { key:'nombre', label:'Nombre' }, { key:'email', label:'Correo' },
+    { key:'rol', label:'Rol', render:r=>`<span class="badge badge-info">${esc(LABELS.rol[r.rol])}</span>` },
+    { key:'activo', label:'Estado', render:r=> r.activo? '<span class="badge badge-ok">Activo</span>' : '<span class="badge badge-neutral">Inactivo</span>' },
+  ],
+  formFields:[
+    { key:'nombre', label:'Nombre completo', required:true },
+    { key:'email', label:'Correo electrónico', required:true, placeholder:'nombre@planta.com' },
+    { key:'rol', label:'Rol', type:'select', required:true, options:()=>enumOpts(LABELS.rol) },
+  ],
+  newDefaults(){ return { activo:true, rol:'TECNICO' }; }, modalWidth:'520px',
+};
+
+/* ---------- Planificador de Estrategias de Mantenimiento ---------- */
+MODULES.estrategias = {
+  collection:'estrategias', idPrefix:'est', title:'Planificador de Estrategias de Mantenimiento', singular:'Estrategia de Mantenimiento', icon:'target', newLabel:'Nueva estrategia',
+  searchable:['nombre','objetivo','kpiObjetivo'],
+  filters:[
+    { key:'tipo', label:'Tipo', options:()=>enumOpts(LABELS.tipoEstrategia) },
+    { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoEstrategia) },
+    { key:'areaId', label:'Área', options:()=>opt(DB.areas,'id',a=>a.nombre) },
+  ],
+  columns:[
+    { key:'nombre', label:'Estrategia', render:r=>`<span style="font-weight:600;">${esc(r.nombre)}</span>` },
+    { key:'tipo', label:'Tipo', render:r=>`<span class="badge badge-info">${esc(LABELS.tipoEstrategia[r.tipo]||r.tipo)}</span>` },
+    { key:'areaId', label:'Área / Equipo', render:r=>esc(areaName(r.areaId)) + (r.equipoId? ' · '+esc(equipoName(r.equipoId)) : '') },
+    { key:'kpiObjetivo', label:'KPI objetivo', render:r=>`<span class="mono">${esc(r.kpiObjetivo||'—')}</span>` },
+    { key:'frecuencia', label:'Frecuencia', render:r=>esc(LABELS.frecuencia[r.frecuencia]||r.frecuencia) },
+    { key:'responsableId', label:'Responsable', render:r=>esc(usuarioName(r.responsableId)) },
+    { key:'fechaRevision', label:'Próx. revisión', render:r=>fmtDate(r.fechaRevision) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoEstrategia', r.estado) },
+  ],
+  formFields:[
+    { key:'nombre', label:'Nombre de la estrategia', required:true, full:true, placeholder:'Ej. RCM — Mezclador Principal' },
+    { key:'tipo', label:'Tipo de estrategia', type:'select', required:true, options:()=>enumOpts(LABELS.tipoEstrategia) },
+    { key:'frecuencia', label:'Frecuencia de revisión', type:'select', required:true, options:()=>enumOpts(LABELS.frecuencia) },
+    { key:'areaId', label:'Área aplicable', type:'select', required:true, options:()=>opt(DB.areas,'id',a=>a.nombre) },
+    { key:'equipoId', label:'Equipo aplicable', type:'select', options:()=>opt(DB.equipos,'id',e=>`${e.codigo} · ${e.nombre}`) },
+    { key:'responsableId', label:'Responsable', type:'select', required:true, options:()=>opt(DB.usuarios,'id',u=>u.nombre) },
+    { key:'kpiObjetivo', label:'KPI objetivo', placeholder:'Ej. Disponibilidad > 97%' },
+    { key:'fechaInicio', label:'Fecha de inicio', type:'date' },
+    { key:'fechaRevision', label:'Fecha de próxima revisión', type:'date' },
+    { key:'estado', label:'Estado', type:'select', required:true, options:()=>enumOpts(LABELS.estadoEstrategia) },
+    { key:'objetivo', label:'Objetivo de la estrategia', type:'textarea', required:true, full:true, placeholder:'Describe qué busca lograr esta estrategia y cómo se ejecutará...' },
+  ],
+  newDefaults(){ return { estado:'PLANIFICADA', frecuencia:'MENSUAL', fechaInicio:new Date().toISOString().slice(0,10) }; },
+  modalWidth:'700px',
+};
+
+/* ---------- Modelo de Auditoría ISO 9001 ---------- */
+MODULES.auditorias = {
+  collection:'auditorias', idPrefix:'aud', title:'Auditoría ISO 9001', singular:'Hallazgo de Auditoría', icon:'shield', newLabel:'Nuevo hallazgo',
+  searchable:['clausula','requisito','evidencia'],
+  filters:[
+    { key:'clausula', label:'Cláusula', options:()=>Object.keys(LABELS.clausulaISO).map(c=>({value:c,label:c})) },
+    { key:'cumplimiento', label:'Cumplimiento', options:()=>enumOpts(LABELS.cumplimientoISO) },
+    { key:'estado', label:'Estado', options:()=>enumOpts(LABELS.estadoAuditoria) },
+  ],
+  columns:[
+    { key:'clausula', label:'Cláusula ISO 9001', render:r=>`<span style="font-weight:600;">${esc(r.clausula)}</span>` },
+    { key:'areaId', label:'Área', render:r=>esc(areaName(r.areaId)) },
+    { key:'cumplimiento', label:'Cumplimiento', render:r=>badge('cumplimientoISO', r.cumplimiento) },
+    { key:'auditorId', label:'Auditor', render:r=>esc(usuarioName(r.auditorId)) },
+    { key:'fechaAuditoria', label:'Fecha', render:r=>fmtDate(r.fechaAuditoria) },
+    { key:'estado', label:'Estado', render:r=>badge('estadoAuditoria', r.estado) },
+  ],
+  formFields:[
+    { key:'clausula', label:'Cláusula ISO 9001:2015', type:'select', required:true, options:()=>Object.keys(LABELS.clausulaISO).map(c=>({value:c,label:c})) },
+    { key:'requisito', label:'Requisito auditado', type:'textarea', required:true, full:true, placeholder:'Describe el requisito de la norma que se está evaluando...' },
+    { key:'areaId', label:'Área auditada', type:'select', required:true, options:()=>opt(DB.areas,'id',a=>a.nombre) },
+    { key:'auditorId', label:'Auditor responsable', type:'select', required:true, options:()=>opt(DB.usuarios,'id',u=>u.nombre) },
+    { key:'fechaAuditoria', label:'Fecha de auditoría', type:'date', required:true },
+    { key:'cumplimiento', label:'Resultado', type:'select', required:true, options:()=>enumOpts(LABELS.cumplimientoISO) },
+    { key:'estado', label:'Estado del hallazgo', type:'select', required:true, options:()=>enumOpts(LABELS.estadoAuditoria) },
+    { key:'evidencia', label:'Evidencia', type:'textarea', full:true, placeholder:'Registros, documentos u observaciones recopiladas...' },
+    { key:'accionCorrectiva', label:'Acción correctiva (si aplica)', type:'textarea', full:true },
+  ],
+  newDefaults(){ return { fechaAuditoria:new Date().toISOString().slice(0,10), cumplimiento:'CONFORME', estado:'ABIERTA' }; },
+  modalWidth:'700px',
+};
+
+/* Sub-vistas de Órdenes de Trabajo filtradas por tipo de mantenimiento */
+function buildMaintenanceView(tipo, title, icon){
+  return Object.assign({}, MODULES.ordenes, {
+    title, icon, newLabel:'Nueva OT de '+title.toLowerCase(),
+    extraFilter: r => r.tipoMantenimiento===tipo,
+    newDefaults(){ return { estado:'PENDIENTE', prioridad:'MEDIA', tipoMantenimiento:tipo, fecha:new Date().toISOString().slice(0,10) }; },
+  });
+}
+MODULES.preventivo   = buildMaintenanceView('PREVENTIVO','Mantenimiento Preventivo','wrench');
+MODULES.correctivo   = buildMaintenanceView('CORRECTIVO','Mantenimiento Correctivo','wrench');
+MODULES.predictivo   = buildMaintenanceView('PREDICTIVO','Mantenimiento Predictivo','activity');
+MODULES.vibraciones  = buildMaintenanceView('ANALISIS_VIBRACIONES','Análisis de Vibraciones','radio');
+MODULES.termografia  = buildMaintenanceView('TERMOGRAFIA','Termografía','thermo');
+MODULES.estructural  = buildMaintenanceView('ANALISIS_ESTRUCTURAL','Análisis Estructural','layers');
+</script>
+<script>
+/* ================================================================
+   NEXUS CMMS — CÁSCARA DE LA APP (sidebar, topbar) Y ENRUTADOR
+================================================================= */
+function pageMeta(route){
+  const item = NAV_FLAT.find(i=>i.id===route);
+  const group = NAV.find(g=>g.items.some(i=>i.id===route));
+  return { title: item? item.label : 'Dashboard', crumb: group? group.group : 'General' };
+}
+
+function renderSidebar(){
+  const groups = NAV.map(g=>`
+    <div class="nav-section-label">${esc(g.group)}</div>
+    ${g.items.map(i=>`
+      <div class="nav-item ${STATE.route===i.id?'active':''}" onclick="setRoute('${i.id}')" title="${esc(i.label)}">
+        ${ICONS[i.icon]||ICONS.dot}<span class="label">${esc(i.label)}</span>
+      </div>`).join('')}
+  `).join('');
+  return `
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark">${ICONS.gauge}</div>
+      <div class="brand-text"><b>NEXUS CMMS</b><span>Planta Industrial</span></div>
+    </div>
+    <nav class="sidebar-scroll">${groups}</nav>
+  </aside>`;
+}
+
+function renderTopbar(){
+  const meta = pageMeta(STATE.route);
+  const initials = STATE.user.nombre.split(' ').map(s=>s[0]).slice(0,2).join('');
+  return `
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn" onclick="toggleSidebar()">${ICONS.menu}</button>
+      <div>
+        <div class="page-title">${esc(meta.title)}</div>
+        <div class="page-crumb">${esc(meta.crumb)} / ${esc(meta.title)}</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="search-global">${ICONS.search}<input placeholder="Búsqueda rápida global..." onkeydown="if(event.key==='Enter') globalSearch(this.value)"/></div>
+      <button class="icon-btn" onclick="toggleTheme()">${STATE.theme==='dark'? ICONS.sun : ICONS.moon}</button>
+      <button class="icon-btn" title="Notificaciones">${ICONS.bell}</button>
+      <div class="role-pill">${esc(LABELS.rol[STATE.user.rol]||STATE.user.rol)}</div>
+      <div class="avatar" title="${esc(STATE.user.nombre)}">${esc(initials)}</div>
+    </div>
+  </header>`;
+}
+
+function toggleSidebar(){
+  if(window.innerWidth<=1024){ STATE.mobileOpen = !STATE.mobileOpen; } else { STATE.sidebarCollapsed = !STATE.sidebarCollapsed; }
+  renderApp();
+}
+function toggleTheme(){
+  STATE.theme = STATE.theme==='dark'?'light':'dark';
+  document.documentElement.classList.toggle('dark', STATE.theme==='dark');
+  renderApp();
+}
+function globalSearch(q){
+  if(!q) return;
+  setRoute('ordenes');
+  getTableState('ordenes').search = q;
+  renderApp();
+}
+
+/* ---------- Página: contenedor genérico de módulo CRUD ---------- */
+function renderCrudModulePage(key){
+  const cfg = MODULES[key];
+  return `
+    <div class="section-head">
+      <div class="section-title">${ICONS[cfg.icon]||ICONS.box}${esc(cfg.title)}</div>
+    </div>
+    ${renderTablePage(key, cfg)}
+  `;
+}
+
+/* ---------- Página: Configuración (tabs: Áreas, Usuarios, Apariencia) ---------- */
+STATE.configTab = 'areas';
+function setConfigTab(t){ STATE.configTab = t; renderApp(); }
+function renderConfiguracion(){
+  const tabs = [ {id:'areas',label:'Áreas de Planta'}, {id:'usuarios',label:'Usuarios y Roles'}, {id:'apariencia',label:'Apariencia'} ];
+  let body = '';
+  if(STATE.configTab==='areas') body = renderTablePage('areas', MODULES.areas);
+  else if(STATE.configTab==='usuarios') body = renderTablePage('usuarios', MODULES.usuarios);
+  else body = `
+    <div class="card card-pad" style="max-width:520px;">
+      <h4 style="font-size:14px;margin-bottom:6px;">Tema de la interfaz</h4>
+      <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:14px;">Cambia entre modo claro y oscuro para toda la aplicación.</p>
+      <button class="btn" onclick="toggleTheme()">${STATE.theme==='dark'?ICONS.sun:ICONS.moon} Cambiar a modo ${STATE.theme==='dark'?'claro':'oscuro'}</button>
+    </div>`;
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.settings}Configuración del Sistema</div></div>
+    <div class="tabs">${tabs.map(t=>`<div class="tab-btn ${STATE.configTab===t.id?'active':''}" onclick="setConfigTab('${t.id}')">${esc(t.label)}</div>`).join('')}</div>
+    ${body}
+  `;
+}
+
+/* ---------- Página: Planificador de Estrategias de Mantenimiento ---------- */
+function renderEstrategias(){
+  const rows = DB.estrategias;
+  const total = rows.length || 1;
+  const activas = rows.filter(r=>r.estado==='EN_EJECUCION').length;
+  const completadas = rows.filter(r=>r.estado==='COMPLETADA').length;
+  const porTipo = Object.keys(LABELS.tipoEstrategia).map(t=>({ tipo:t, label:LABELS.tipoEstrategia[t], count: rows.filter(r=>r.tipo===t).length }));
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.target}Planificador de Estrategias de Mantenimiento</div></div>
+    <p style="font-size:13px;color:var(--text-dim);max-width:720px;margin-bottom:16px;">
+      Define y da seguimiento a las estrategias de mantenimiento de la planta (RCM, TPM, preventivo por tiempo o condición, predictivo),
+      con su objetivo, KPI meta, frecuencia de revisión y responsable.
+    </p>
+    <div class="stat-strip">
+      <div class="stat-chip">${ICONS.target}Total: <b class="mono">${rows.length}</b></div>
+      <div class="stat-chip">${ICONS.activity}En ejecución: <b class="mono" style="color:var(--info);">${activas}</b></div>
+      <div class="stat-chip">${ICONS.checkCircle}Completadas: <b class="mono" style="color:var(--ok);">${completadas}</b></div>
+    </div>
+    <div class="grid grid-charts-2" style="margin-bottom:18px;">
+      <div class="card chart-card"><div class="chart-head"><h4>Estrategias por tipo</h4></div><div class="chart-box sm"><canvas id="chartEstrategiasTipo"></canvas></div></div>
+      <div class="card card-pad">
+        <h4 style="font-size:13px;margin-bottom:10px;">Distribución por tipo</h4>
+        ${porTipo.map(p=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px;">
+          <span style="color:var(--text-dim);">${esc(p.label)}</span><span class="mono" style="font-weight:700;">${p.count}</span>
+        </div>`).join('')}
+      </div>
+    </div>
+    ${renderTablePage('estrategias', MODULES.estrategias)}
+  `;
+}
+
+/* ---------- Página: Auditoría ISO 9001 ---------- */
+function renderAuditoria(){
+  const rows = DB.auditorias;
+  const total = rows.length || 1;
+  const conformes = rows.filter(r=>r.cumplimiento==='CONFORME').length;
+  const noConformes = rows.filter(r=>r.cumplimiento==='NO_CONFORME').length;
+  const observaciones = rows.filter(r=>r.cumplimiento==='OBSERVACION').length;
+  const pctConformidad = Math.round((conformes/total)*100);
+  const abiertas = rows.filter(r=>r.estado!=='CERRADA').length;
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.shield}Modelo de Auditoría ISO 9001</div></div>
+    <p style="font-size:13px;color:var(--text-dim);max-width:760px;margin-bottom:16px;">
+      Checklist de auditoría interna del proceso de mantenimiento contra los requisitos de la norma <b>ISO 9001:2015</b>
+      (Sistemas de Gestión de la Calidad). Registra hallazgos por cláusula, evidencia y acciones correctivas.
+    </p>
+    <div class="grid grid-kpi" style="margin-bottom:18px;">
+      <div class="card kpi-card"><div class="kpi-label">% de conformidad</div><div class="kpi-value">${pctConformidad}<span class="kpi-unit">%</span></div></div>
+      <div class="card kpi-card"><div class="kpi-label">Conformes</div><div class="kpi-value" style="color:var(--ok);">${conformes}</div></div>
+      <div class="card kpi-card"><div class="kpi-label">Observaciones</div><div class="kpi-value" style="color:var(--warn);">${observaciones}</div></div>
+      <div class="card kpi-card"><div class="kpi-label">No conformes</div><div class="kpi-value" style="color:var(--danger);">${noConformes}</div></div>
+      <div class="card kpi-card"><div class="kpi-label">Hallazgos abiertos</div><div class="kpi-value">${abiertas}</div></div>
+    </div>
+    <div class="grid grid-charts-2" style="margin-bottom:18px;">
+      <div class="card chart-card"><div class="chart-head"><h4>Resultado de auditoría</h4><span>Por nivel de cumplimiento</span></div><div class="chart-box sm"><canvas id="chartAuditoria"></canvas></div></div>
+      <div class="card card-pad">
+        <h4 style="font-size:13px;margin-bottom:10px;">Referencia rápida — Cláusulas ISO 9001:2015 evaluadas</h4>
+        ${Object.keys(LABELS.clausulaISO).map(c=>`<div style="font-size:12px;color:var(--text-dim);padding:5px 0;border-bottom:1px solid var(--border-soft);">${esc(c)}</div>`).join('')}
+      </div>
+    </div>
+    ${renderTablePage('auditorias', MODULES.auditorias)}
+  `;
+}
+
+/* ---------- Página: Costos ---------- */
+function renderCostos(){
+  const rows = DB.costos.map(c=>{
+    const total = Number(c.manoDeObra)+Number(c.materiales)+Number(c.repuestos)+Number(c.serviciosExternos);
+    return Object.assign({}, c, { costoTotal: total, otNumero: (DB.ordenes.find(o=>o.id===c.ordenTrabajoId)||{}).numeroOT });
+  });
+  const totalGeneral = rows.reduce((s,r)=>s+r.costoTotal,0);
+  const porTipo = [
+    { label:'Mano de obra', v: rows.reduce((s,r)=>s+Number(r.manoDeObra),0) },
+    { label:'Materiales', v: rows.reduce((s,r)=>s+Number(r.materiales),0) },
+    { label:'Repuestos', v: rows.reduce((s,r)=>s+Number(r.repuestos),0) },
+    { label:'Servicios externos', v: rows.reduce((s,r)=>s+Number(r.serviciosExternos),0) },
+  ];
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.dollar}Costos de Mantenimiento</div></div>
+    <div class="grid grid-kpi" style="margin-bottom:18px;">
+      <div class="card kpi-card"><div class="kpi-label">Costo total registrado</div><div class="kpi-value">${fmtMoney(totalGeneral)}</div></div>
+      ${porTipo.map(p=>`<div class="card kpi-card"><div class="kpi-label">${esc(p.label)}</div><div class="kpi-value" style="font-size:20px;">${fmtMoney(p.v)}</div></div>`).join('')}
+    </div>
+    <div class="table-wrap"><div style="overflow-x:auto;"><table>
+      <thead><tr><th>OT relacionada</th><th>Mano de obra</th><th>Materiales</th><th>Repuestos</th><th>Serv. externos</th><th>Total</th><th>Fecha</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr>
+        <td><span class="mono">${esc(r.otNumero||'—')}</span></td>
+        <td>${fmtMoney(r.manoDeObra)}</td><td>${fmtMoney(r.materiales)}</td><td>${fmtMoney(r.repuestos)}</td><td>${fmtMoney(r.serviciosExternos)}</td>
+        <td style="font-weight:700;">${fmtMoney(r.costoTotal)}</td><td>${fmtDate(r.fecha)}</td>
+      </tr>`).join('')}</tbody>
+    </table></div></div>
+    <p style="font-size:12px;color:var(--text-faint);margin-top:10px;">Los costos se generan automáticamente al registrar mano de obra, materiales, repuestos y servicios en cada Orden de Trabajo.</p>
+  `;
+}
+
+/* ---------- Página: Presupuesto ---------- */
+function renderPresupuesto(){
+  const rows = DB.presupuestos.map(p=>{
+    const disponible = p.presupuestoAsignado - p.presupuestoUtilizado;
+    const pct = p.presupuestoAsignado? Math.round((p.presupuestoUtilizado/p.presupuestoAsignado)*100) : 0;
+    return Object.assign({}, p, { disponible, pct });
+  });
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.pie}Presupuesto de Mantenimiento</div></div>
+    <div class="grid grid-charts-3">
+      ${rows.map(r=>`
+        <div class="card card-pad">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div>
+              <div style="font-weight:700;font-size:13.5px;">${esc(areaName(r.areaId))}</div>
+              <div style="font-size:11px;color:var(--text-faint);">Periodo ${esc(r.periodo)}</div>
+            </div>
+            <span class="badge ${r.pct>=90?'badge-danger':r.pct>=70?'badge-warn':'badge-ok'}">${r.pct}% usado</span>
+          </div>
+          <div style="height:8px;background:var(--bg-inset);border-radius:6px;overflow:hidden;margin-bottom:12px;">
+            <div style="height:100%;width:${Math.min(r.pct,100)}%;background:${r.pct>=90?'var(--danger)':r.pct>=70?'var(--warn)':'var(--ok)'};"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);">
+            <span>Asignado: <b class="mono">${fmtMoney(r.presupuestoAsignado)}</b></span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-top:4px;">
+            <span>Utilizado: <b class="mono">${fmtMoney(r.presupuestoUtilizado)}</b></span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-top:4px;">
+            <span>Disponible: <b class="mono" style="color:var(--ok);">${fmtMoney(r.disponible)}</b></span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+/* ---------- Página: Reportes ---------- */
+function renderReportes(){
+  const items = [
+    { key:'ordenes', label:'Órdenes de Trabajo', icon:'clipboard' },
+    { key:'equipos', label:'Equipos', icon:'cpu' },
+    { key:'repuestos', label:'Inventario', icon:'box' },
+    { key:'incidencias', label:'Incidencias', icon:'alert' },
+    { key:'ordenesCompra', label:'Órdenes de Compra', icon:'cart' },
+  ];
+  return `
+    <div class="section-head"><div class="section-title">${ICONS.file}Reportes y Exportación</div></div>
+    <p style="font-size:13px;color:var(--text-dim);max-width:640px;margin-bottom:18px;">
+      Genera reportes exportables por módulo. La exportación a CSV está disponible de inmediato;
+      PDF y Excel quedan definidos en la arquitectura para conectarse a un servicio de generación en el backend.
+    </p>
+    <div class="grid grid-charts-3">
+      ${items.map(it=>`
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="kpi-icon" style="background:var(--accent-soft);color:var(--accent);">${ICONS[it.icon]}</div>
+            <div style="font-weight:700;font-size:13.5px;">${esc(it.label)}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="exportCSV('${it.key}')">${ICONS.download} CSV</button>
+            <button class="btn btn-sm" disabled style="opacity:.5;cursor:not-allowed;" title="Requiere backend">${ICONS.file} PDF</button>
+            <button class="btn btn-sm" disabled style="opacity:.5;cursor:not-allowed;" title="Requiere backend">${ICONS.file} Excel</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+/* ---------- Página: Dashboard ---------- */
+let __charts = {};
+function destroyCharts(){ Object.values(__charts).forEach(c=>c && c.destroy && c.destroy()); __charts = {}; }
+
+function kpiComputations(){
+  const ordenes = DB.ordenes;
+  const total = ordenes.length || 1;
+  const completadas = ordenes.filter(o=>o.estado==='COMPLETADA').length;
+  const preventivas = ordenes.filter(o=>o.tipoMantenimiento==='PREVENTIVO').length;
+  const correctivas = ordenes.filter(o=>o.tipoMantenimiento==='CORRECTIVO').length; // = cantidad de fallos
+  const planificado = ordenes.filter(o=>o.tipoMantenimiento!=='CORRECTIVO').length;
+  const noPlanificado = correctivas;
+
+  const horasProductivas = ordenes.filter(o=>o.tipoMantenimiento!=='CORRECTIVO')
+    .reduce((s,o)=> s + durationHours(o.horaInicio,o.horaFin), 0);
+  const horasParo = ordenes.filter(o=>o.tipoMantenimiento==='CORRECTIVO')
+    .reduce((s,o)=> s + durationHours(o.horaInicio,o.horaFin), 0);
+
+  const disponibilidad = Math.round((horasProductivas/(horasProductivas+horasParo))*1000)/10;
+  const cumplimiento = Math.round((completadas/total)*100);
+  const cantidadFallos = correctivas;
+  const mttr = cantidadFallos? Math.round((horasParo/cantidadFallos)*100)/100 : 0; // Tiempo Medio de Reparación
+  const tmf = cantidadFallos? Math.round((horasProductivas/cantidadFallos)*10)/10 : 0; // Tiempo Medio entre Fallas (MTBF)
+  const stockCritico = DB.repuestos.filter(r=>r.cantidad<=r.stockCritico).length;
+
+  return { horasParo, horasProductivas, disponibilidad, cumplimiento, preventivas, correctivas,
+    planificado, noPlanificado, tmf, mttr, cantidadFallos, stockCritico, completadas, total };
+}
+
+/* ---------- Estadísticas semanales (según el plan de 8 semanas) ---------- */
+function computeWeeklyStats(){
+  const total = DB.ordenes.length || 1;
+  return WEEKS.map(w=>{
+    const rows = DB.ordenes.filter(o=> DATE_TO_WEEK[o.fecha]===w.n);
+    const horas = rows.reduce((s,o)=> s + durationHours(o.horaInicio,o.horaFin), 0);
+    const fallos = rows.filter(o=>o.tipoMantenimiento==='CORRECTIVO').length;
+    const productivas = rows.filter(o=>o.tipoMantenimiento!=='CORRECTIVO').reduce((s,o)=> s + durationHours(o.horaInicio,o.horaFin), 0);
+    const paro = rows.filter(o=>o.tipoMantenimiento==='CORRECTIVO').reduce((s,o)=> s + durationHours(o.horaInicio,o.horaFin), 0);
+    return {
+      semana:w.n, rango:`${fmtDate(w.dias[0])} – ${fmtDate(w.dias[w.dias.length-1])}`,
+      otCount: rows.length, pct: Math.round((rows.length/total)*1000)/10,
+      horas: Math.round(horas*10)/10, productivas: Math.round(productivas*10)/10, paro: Math.round(paro*10)/10, fallos,
+    };
+  });
+}
+
+function kpiCard({label, value, unit, icon, trend, trendDir, ledColor}){
+  const trendCls = trendDir==='up'?'trend-up':trendDir==='down'?'trend-down':'trend-flat';
+  const trendIcon = trendDir==='up'?ICONS.trendUp:trendDir==='down'?ICONS.trendDown:ICONS.minus;
+  return `
+  <div class="card kpi-card">
+    <div class="kpi-top">
+      <div>
+        <div class="kpi-label">${esc(label)}</div>
+        <div><span class="kpi-value">${value}</span><span class="kpi-unit">${esc(unit||'')}</span></div>
+      </div>
+      <div class="kpi-icon" style="background:${ledColor}22; color:${ledColor};">${ICONS[icon]}</div>
+    </div>
+    <div class="kpi-trend ${trendCls}">${trendIcon}<span>${esc(trend||'')}</span></div>
+  </div>`;
+}
+
+function renderDashboard(){
+  const k = kpiComputations();
+  const semanas = computeWeeklyStats();
+  const html = `
+    <div class="section-head">
+      <div class="section-title">${ICONS.grid}Indicadores Clave (KPIs)</div>
+      <span style="font-size:11.5px;color:var(--text-faint);">Calculados en vivo sobre las ${k.total} OT del periodo (3 jun – 24 jul 2026)</span>
+    </div>
+    <div class="grid grid-kpi">
+      ${kpiCard({label:'Horas de paro', value:fmtNum(k.horasParo,1), unit:'hrs', icon:'clock', trend:`${k.cantidadFallos} intervenciones correctivas`, trendDir:'down', ledColor:'var(--danger)'})}
+      ${kpiCard({label:'Horas productivas', value:fmtNum(k.horasProductivas,1), unit:'hrs', icon:'activity', trend:'Preventivo + inspecciones', trendDir:'up', ledColor:'var(--ok)'})}
+      ${kpiCard({label:'Disponibilidad', value:fmtNum(k.disponibilidad,1), unit:'%', icon:'gauge', trend: k.disponibilidad>=95?'Dentro del objetivo (>95%)':'Por debajo del objetivo', trendDir: k.disponibilidad>=95?'up':'down', ledColor:'var(--accent)'})}
+      ${kpiCard({label:'Cumplimiento', value:fmtNum(k.cumplimiento,0), unit:'%', icon:'checkCircle', trend:`${k.completadas} de ${k.total} OT completadas`, trendDir:'up', ledColor:'var(--ok)'})}
+      ${kpiCard({label:'MTTR (Tiempo Medio de Reparación)', value:fmtNum(k.mttr,2), unit:'hrs/falla', icon:'wrench', trend:'Promedio de reparación por falla', trendDir:'flat', ledColor:'var(--danger)'})}
+      ${kpiCard({label:'TMF · MTBF', value:fmtNum(k.tmf,1), unit:'hrs', icon:'radio', trend:'Tiempo medio entre fallas', trendDir:'flat', ledColor:'var(--info)'})}
+      ${kpiCard({label:'Cantidad de fallos', value:fmtNum(k.cantidadFallos,0), unit:'fallos', icon:'alert', trend:'OT de tipo correctivo en el periodo', trendDir: k.cantidadFallos>0?'down':'flat', ledColor:'var(--danger)'})}
+      ${kpiCard({label:'Stock crítico', value:fmtNum(k.stockCritico,0), unit:'ítems', icon:'box', trend:'Repuestos en o bajo nivel crítico', trendDir: k.stockCritico>0?'down':'flat', ledColor:'var(--warn)'})}
+      ${kpiCard({label:'Preventivo vs Correctivo', value:`${k.preventivas}:${k.correctivas}`, unit:'OT', icon:'wrench', trend:'Relación de órdenes por tipo', trendDir:'flat', ledColor:'var(--info)'})}
+      ${kpiCard({label:'Planificado vs No Plan.', value:`${k.planificado}:${k.noPlanificado}`, unit:'OT', icon:'clipboard', trend:'Relación de órdenes', trendDir:'flat', ledColor:'var(--accent-2)'})}
+    </div>
+
+    <div class="section-head">
+      <div class="section-title">${ICONS.layout}Resumen Semanal</div>
+      <span style="font-size:11.5px;color:var(--text-faint);">8 semanas · 3 días/semana · 60 OT totales</span>
+    </div>
+    <div class="table-wrap" style="margin-bottom:18px;">
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Semana</th><th>Fechas</th><th>OT</th><th>% del total</th><th>Horas trabajadas</th><th>Horas productivas</th><th>Horas de paro</th><th>Fallos</th></tr></thead>
+        <tbody>
+          ${semanas.map(s=>`<tr>
+            <td style="font-weight:700;">Semana ${s.semana}</td>
+            <td>${esc(s.rango)}</td>
+            <td class="mono">${s.otCount}</td>
+            <td class="mono">${fmtNum(s.pct,1)}%</td>
+            <td class="mono">${fmtNum(s.horas,1)} h</td>
+            <td class="mono" style="color:var(--ok);">${fmtNum(s.productivas,1)} h</td>
+            <td class="mono" style="color:${s.paro>0?'var(--danger)':'var(--text-faint)'};">${fmtNum(s.paro,1)} h</td>
+            <td>${s.fallos>0? `<span class="badge badge-danger">${s.fallos}</span>` : '<span class="badge badge-ok">0</span>'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <div class="section-title">${ICONS.pie}Análisis Gráfico</div>
+    </div>
+    <div class="grid grid-charts-2">
+      <div class="card chart-card"><div class="chart-head"><h4>OT y % del total por semana</h4><span>8 semanas</span></div><div class="chart-box"><canvas id="chartSemanalOT"></canvas></div></div>
+      <div class="card chart-card"><div class="chart-head"><h4>Horas trabajadas por semana</h4><span>Productivas vs. paro</span></div><div class="chart-box"><canvas id="chartSemanalHoras"></canvas></div></div>
+    </div>
+    <div class="grid grid-charts-2" style="margin-top:16px;">
+      <div class="card chart-card"><div class="chart-head"><h4>Horas de paro vs. productivas</h4><span>Por semana</span></div><div class="chart-box"><canvas id="chartHoras"></canvas></div></div>
+      <div class="card chart-card"><div class="chart-head"><h4>Disponibilidad y cumplimiento</h4><span>Por semana</span></div><div class="chart-box"><canvas id="chartDisp"></canvas></div></div>
+    </div>
+    <div class="grid grid-charts-3" style="margin-top:16px;">
+      <div class="card chart-card"><div class="chart-head"><h4>Preventivo vs Correctivo</h4></div><div class="chart-box sm"><canvas id="chartPvC"></canvas></div></div>
+      <div class="card chart-card"><div class="chart-head"><h4>Planificado vs No Planificado</h4></div><div class="chart-box sm"><canvas id="chartPlan"></canvas></div></div>
+      <div class="card chart-card"><div class="chart-head"><h4>Órdenes por estado</h4></div><div class="chart-box sm"><canvas id="chartEstado"></canvas></div></div>
+    </div>
+    <div class="grid grid-charts-2" style="margin-top:16px;">
+      <div class="card chart-card"><div class="chart-head"><h4>Costos de mantenimiento</h4><span>Por categoría (fallos)</span></div><div class="chart-box"><canvas id="chartCostos"></canvas></div></div>
+      <div class="card chart-card"><div class="chart-head"><h4>Incidencias registradas</h4><span>Por criticidad</span></div><div class="chart-box"><canvas id="chartIncid"></canvas></div></div>
+    </div>
+  `;
+  return html;
+}
+
+function chartFallback(canvasId, msg){
+  const canvas = document.getElementById(canvasId);
+  if(canvas && canvas.parentElement){
+    canvas.parentElement.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-faint);font-size:12px;text-align:center;padding:10px;line-height:1.5;">${esc(msg)}</div>`;
+  }
+}
+function safeChart(id, factory){
+  try{ return factory(); }
+  catch(err){
+    console.error('[NEXUS CMMS] Error al generar la gráfica '+id, err);
+    chartFallback(id, 'No se pudo generar esta gráfica (' + (err && err.message ? err.message : 'error desconocido') + ').');
+    return null;
+  }
+}
+
+function paintDashboardCharts(){
+  if(typeof Chart==='undefined'){
+    ['chartSemanalOT','chartSemanalHoras','chartHoras','chartDisp','chartPvC','chartPlan','chartEstado','chartCostos','chartIncid']
+      .forEach(id=> chartFallback(id, 'No se pudo cargar Chart.js desde el CDN. Verifica tu conexión a internet y recarga la página.'));
+    return;
+  }
+  destroyCharts();
+  const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--border-soft');
+  const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-dim');
+  Chart.defaults.color = textColor.trim() || '#5b6472';
+  Chart.defaults.font.family = 'Inter';
+  Chart.defaults.borderColor = gridColor.trim() || '#e7eaef';
+
+  const semanas = computeWeeklyStats();
+  const weekLabels = semanas.map(s=>'Sem. '+s.semana);
+
+  __charts.semanalOT = safeChart('chartSemanalOT', ()=> new Chart(document.getElementById('chartSemanalOT'), { type:'bar', data:{ labels:weekLabels, datasets:[
+    { label:'OT en la semana', data:semanas.map(s=>s.otCount), backgroundColor:'#0e7c8f', yAxisID:'y' },
+    { label:'% del total', data:semanas.map(s=>s.pct), type:'line', borderColor:'#f2a339', backgroundColor:'#f2a339', tension:.35, yAxisID:'y1' },
+  ]}, options:{ responsive:true, maintainAspectRatio:false,
+    scales:{ y:{ beginAtZero:true, title:{display:true,text:'OT'} }, y1:{ type:'linear', position:'right', beginAtZero:true, grid:{drawOnChartArea:false}, title:{display:true,text:'%'} } },
+    plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{size:11} } } } } }));
+
+  __charts.semanalHoras = safeChart('chartSemanalHoras', ()=> new Chart(document.getElementById('chartSemanalHoras'), { type:'bar', data:{ labels:weekLabels, datasets:[
+    { label:'Horas productivas', data:semanas.map(s=>s.productivas), backgroundColor:'#1a9c6b' },
+    { label:'Horas de paro', data:semanas.map(s=>s.paro), backgroundColor:'#d8443a' },
+  ]}, options:{ responsive:true, maintainAspectRatio:false, scales:{ x:{ stacked:true }, y:{ stacked:true } },
+    plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{size:11} } } } } }));
+
+  __charts.horas = safeChart('chartHoras', ()=> new Chart(document.getElementById('chartHoras'), { type:'bar', data:{ labels:weekLabels, datasets:[
+    { label:'Productivas', data:semanas.map(s=>s.productivas), backgroundColor:'#1a9c6b' },
+    { label:'Paro', data:semanas.map(s=>s.paro), backgroundColor:'#d8443a' },
+  ]}, options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{ stacked:false } }, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{size:11} } } } } }));
+
+  __charts.disp = safeChart('chartDisp', ()=> new Chart(document.getElementById('chartDisp'), { type:'line', data:{ labels:weekLabels, datasets:[
+    { label:'Disponibilidad %', data:semanas.map(s=> s.productivas+s.paro>0? Math.round((s.productivas/(s.productivas+s.paro))*1000)/10 : 100), borderColor:'#0e7c8f', backgroundColor:'#0e7c8f22', tension:.35, fill:true },
+    { label:'Cumplimiento %', data:semanas.map(()=>100), borderColor:'#f2a339', backgroundColor:'#f2a33922', tension:.35, fill:true },
+  ]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{size:11} } } } } }));
+
+  const k = kpiComputations();
+  __charts.pvc = safeChart('chartPvC', ()=> new Chart(document.getElementById('chartPvC'), { type:'doughnut', data:{ labels:['Preventivo','Correctivo'], datasets:[{ data:[k.preventivas||1, k.correctivas||1], backgroundColor:['#0e7c8f','#d8443a'] }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}} } }));
+  __charts.plan = safeChart('chartPlan', ()=> new Chart(document.getElementById('chartPlan'), { type:'doughnut', data:{ labels:['Planificado','No planificado'], datasets:[{ data:[k.planificado||1, k.noPlanificado||1], backgroundColor:['#1a9c6b','#f2a339'] }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}} } }));
+
+  const estados = ['PENDIENTE','EN_PROGRESO','PAUSADA','COMPLETADA','CANCELADA'];
+  const estadoCounts = estados.map(e=> DB.ordenes.filter(o=>o.estado===e).length);
+  __charts.estado = safeChart('chartEstado', ()=> new Chart(document.getElementById('chartEstado'), { type:'bar', data:{ labels:estados.map(e=>LABELS.estadoOT[e]), datasets:[{ data:estadoCounts, backgroundColor:['#8891a0','#2f6fd6','#f2a339','#1a9c6b','#d8443a'] }] }, options:{ responsive:true, maintainAspectRatio:false, indexAxis:'y', plugins:{legend:{display:false}} } }));
+
+  const costoLabels = ['Mano de obra','Materiales','Repuestos','Serv. externos'];
+  const costoData = [
+    DB.costos.reduce((s,c)=>s+Number(c.manoDeObra),0),
+    DB.costos.reduce((s,c)=>s+Number(c.materiales),0),
+    DB.costos.reduce((s,c)=>s+Number(c.repuestos),0),
+    DB.costos.reduce((s,c)=>s+Number(c.serviciosExternos),0),
+  ];
+  __charts.costos = safeChart('chartCostos', ()=> new Chart(document.getElementById('chartCostos'), { type:'bar', data:{ labels:costoLabels, datasets:[{ data:costoData, backgroundColor:'#0e7c8f' }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} } }));
+
+  const critCounts = ['BAJA','MEDIA','ALTA'].map(c=> DB.incidencias.filter(i=>i.criticidad===c).length);
+  __charts.incid = safeChart('chartIncid', ()=> new Chart(document.getElementById('chartIncid'), { type:'pie', data:{ labels:['Baja','Media','Alta'], datasets:[{ data:critCounts, backgroundColor:['#8891a0','#f2a339','#d8443a'] }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}} } }));
+}
+
+function paintEstrategiasChart(){
+  if(typeof Chart==='undefined'){ chartFallback('chartEstrategiasTipo','No se pudo cargar Chart.js desde el CDN.'); return; }
+  if(__charts.estrategiasTipo){ try{ __charts.estrategiasTipo.destroy(); }catch(e){} }
+  const porTipo = Object.keys(LABELS.tipoEstrategia).map(t=>({ label:LABELS.tipoEstrategia[t], count: DB.estrategias.filter(r=>r.tipo===t).length }));
+  __charts.estrategiasTipo = safeChart('chartEstrategiasTipo', ()=> new Chart(document.getElementById('chartEstrategiasTipo'), {
+    type:'bar', data:{ labels:porTipo.map(p=>p.label), datasets:[{ data:porTipo.map(p=>p.count), backgroundColor:'#0e7c8f' }] },
+    options:{ responsive:true, maintainAspectRatio:false, indexAxis:'y', plugins:{legend:{display:false}} } }));
+}
+
+function paintAuditoriaChart(){
+  if(typeof Chart==='undefined'){ chartFallback('chartAuditoria','No se pudo cargar Chart.js desde el CDN.'); return; }
+  if(__charts.auditoria){ try{ __charts.auditoria.destroy(); }catch(e){} }
+  const counts = ['CONFORME','OBSERVACION','NO_CONFORME'].map(c=> DB.auditorias.filter(a=>a.cumplimiento===c).length);
+  __charts.auditoria = safeChart('chartAuditoria', ()=> new Chart(document.getElementById('chartAuditoria'), {
+    type:'doughnut', data:{ labels:['Conforme','Observación','No conforme'], datasets:[{ data:counts, backgroundColor:['#1a9c6b','#f2a339','#d8443a'] }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}} } }));
+}
+
+/* ---------- Router principal ---------- */
+function renderPageContent(){
+  switch(STATE.route){
+    case 'dashboard': return renderDashboard();
+    case 'estrategias': return renderEstrategias();
+    case 'auditoria': return renderAuditoria();
+    case 'costos': return renderCostos();
+    case 'presupuesto': return renderPresupuesto();
+    case 'reportes': return renderReportes();
+    case 'configuracion': return renderConfiguracion();
+    default:
+      if(MODULES[STATE.route]) return renderCrudModulePage(STATE.route);
+      if(STATE.route==='inventario') return renderCrudModulePage('repuestos');
+      return `<div class="placeholder-module"><div class="pm-icon">${ICONS.box}</div><h3>Módulo no encontrado</h3><p>La sección solicitada no existe.</p></div>`;
+  }
+}
+// map sidebar id 'inventario' -> module 'repuestos'
+NAV_FLAT.find(i=>i.id==='inventario');
+
+function renderApp(){
+  const root = document.getElementById('app');
+  root.className = 'app' + (STATE.sidebarCollapsed?' collapsed':'') + (STATE.mobileOpen?' mobile-open':'');
+  const route = STATE.route==='inventario' ? 'repuestos' : STATE.route;
+  const contentHtml = (STATE.route==='inventario') ? renderCrudModulePage('repuestos') : renderPageContent();
+  root.innerHTML = `
+    ${renderSidebar()}
+    <div class="main">
+      ${renderTopbar()}
+      <div class="content">${contentHtml}</div>
+    </div>
+  `;
+  if(STATE.route==='dashboard'){ setTimeout(paintDashboardCharts, 0); }
+  else if(STATE.route==='estrategias'){ setTimeout(paintEstrategiasChart, 0); }
+  else if(STATE.route==='auditoria'){ setTimeout(paintAuditoriaChart, 0); }
+}
+
+/* ---------- Inicialización ---------- */
+document.addEventListener('DOMContentLoaded', ()=>{
+  renderApp();
+});
+</script>
+
+
+
+
+</body>
+</html>
